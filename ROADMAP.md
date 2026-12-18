@@ -1,27 +1,668 @@
-# AETHER-FORGE — roadmapa implementacyjna
+# AETHER-FORGE — główna roadmapa Game Production Server
 
-## Zasady
-- Implementacja etapami; nie przechodź dalej, dopóki bieżący etap nie ma kodu, testów i wyniku.
-- Nie usuwaj istniejących plików projektu Unity.
-- Brak automatycznego wykonywania kodu z promptów, assetów lub pobranych dokumentów.
-- Każda integracja silnika działa przez adapter z allowlistą operacji, dry-run, audytem i rollbackiem.
-- Wyniki testów urządzeń fizycznych i wyniki symulacji muszą być oznaczane oddzielnie.
+**Repozytorium:** `mojealterego/ai-game-builder`  
+**Gałąź:** `main`  
+**Cel produktu:** jedno środowisko do projektowania, generowania, walidowania, uruchamiania i wydawania gier 2D, 3D, Indie/AA i AAA.  
+**Zasada nadrzędna:** AETHER-FORGE jest platformą produkcyjną i serwerem orkiestrującym. MCP jest jednym z adapterów wejścia/wyjścia, a nie granicą produktu.
 
-## Etapy
+> Ten plik jest planem realizacji. Nie oznacza, że opisane moduły już istnieją. Jedynym aktywnym zadaniem implementacyjnym pozostaje pierwsza pozycja niezakończona: **AEF-002**. Nie rozpoczynać kolejnych etapów przed ukończeniem i przetestowaniem bieżącego.
 
-- [x] **AEF-001 — MCP Core i domenowe bramki walidacyjne.** Transport STDIO JSON-RPC, allowlista narzędzi, walidator narracji, walidator sektora świata, walidator profilu Android, preflight assetów, generator wpisu provenance oraz testy jednostkowe/protokołu.
-- [ ] **AEF-002 — Unity Editor Adapter.** Bezpieczny adapter odczytu projektu/scen, katalogowanie assetów i dry-run operacji; bez dowolnego wykonywania skryptów.
-- [ ] **AEF-003 — Canonical Narrative IR.** Schemat JSON, wersjonowanie, migracje, symulacja przebiegów, testy osiągalności i eksport Ink/Unity.
-- [ ] **AEF-004 — Open-World Data Model.** Sektory, biomy, deterministic seeds, streaming contracts, granice komórek i HLOD metadata.
-- [ ] **AEF-005 — Android Performance Adapter.** Odczyt logcat/Perfetto/ADB, profile sprzętowe, fault injection, soak simulation i raport percentyli.
-- [ ] **AEF-006 — Asset Pipeline Adapter.** Import manifestów glTF/FBX/USD, LOD checks, normal-map conversion gates i provenance ledger.
-- [ ] **AEF-007 — Unreal Adapter.** Osobny adapter UE z bezpiecznym routingiem, dry-run i obsługą Sequencer/World Partition/PCG.
-- [ ] **AEF-008 — CI/CD i Android Release.** Testy kompilacji, AAB, PAD, 16 KB ELF validation, SBOM, podpisy i staged rollout.
-- [ ] **AEF-009 — MCP Apps UX.** Interaktywny flowchart narracji, cockpit wydajności i stany integracji.
-- [ ] **AEF-010 — Security/Resilience Hardening.** Auth dla transportu zdalnego, RBAC, rate limits, audyt, redakcja sekretów, replay/idempotency i testy Blue Team.
+---
 
-## Kryteria AEF-001
-- 100% testów krytycznych walidatorów przechodzi.
-- Nieznane narzędzia i metody są odrzucane.
-- Serwer nie wykonuje powłoki ani nie zapisuje danych wejściowych automatycznie.
-- Protokół nie wypisuje diagnostyki do stdout.
+## 1. Decyzje architektoniczne wynikające z materiałów
+
+### 1.1 Jeden system, kilka płaszczyzn
+
+AETHER-FORGE ma łączyć następujące płaszczyzny:
+
+1. **Production Core** — projekty, wymagania, zasady, stan produkcji, wersje, artefakty i budżety.
+2. **Engine Fabric** — adaptery Unity, Unreal, Godot, GDevelop oraz kolejnych środowisk.
+3. **Tool & Provider Fabric** — katalog narzędzi, modeli, generatorów, usług, repozytoriów i ich możliwości.
+4. **Agent Runtime** — dyrektor produkcji oraz wyspecjalizowani agenci wykonujący ograniczone zadania.
+5. **Content & Asset Fabric** — grafika 2D/3D, modele, tekstury, animacje, audio, wideo, scenariusze i pochodzenie zasobów.
+6. **Visual Overlay Studio** — własny interfejs produkcyjny, Mind Map, Asset Graph, edytory domenowe i no-code/low-code.
+7. **QA & Performance** — walidacja, testy, symulacje, boty testowe, benchmarki i regresja.
+8. **Execution Fabric** — lokalne uruchamianie, izolowane wykonanie kodu, worker-y oraz opcjonalna chmura GPU.
+9. **Control Plane** — desktopowy/webowy panel pracy, a później natywna aplikacja Android.
+10. **Delivery** — buildy, eksport, podpisy, publikacja i dystrybucja.
+
+Rozdzielamy płaszczyznę sterowania i lekkiej edycji od ciężkich obliczeń. Telefon nie ma być hostem dla pełnego Unreal Engine, dużych modeli i repozytorium wielogigabajtowych assetów. Android ma być klientem sterującym, podglądowym i lekkim edytorem; kompilacja i rendering AAA są zadaniami workerów.
+
+### 1.2 Nie tworzymy kolejnego silnika od zera
+
+Podstawą jest **engine-on-engine / Overlay Engine**: AETHER-FORGE udostępnia własny model domenowy i ukrywa zbędną złożoność silników bazowych. Unity i Unreal zachowują własne runtime'y, formaty i prawa licencyjne. AETHER-FORGE zarządza nimi przez adaptery.
+
+- Unity jest pierwszym torem wdrożeniowym edytora i szybkiego MVP.
+- Unreal jest osobnym torem produkcyjnym dla zaawansowanego 3D/AAA, Sequencera, Blueprintów, World Partition i PCG.
+- Godot i GDevelop pozostają osobnymi adapterami, a nie odmianami adaptera Unity.
+- Każdy engine adapter musi mieć kontrakt, allowlistę operacji, tryb odczytu, dry-run, jawne uprawnienia, audyt oraz możliwość przerwania/wycofania operacji.
+
+### 1.3 Dwa grafy, jeden format pośredni
+
+Warstwa wizualna musi rozdzielać:
+
+- **Mind Map / Project Flow Graph** — makroprzepływ gry: menu, światy, poziomy, pauza, wyniki, checkpointy i przejścia.
+- **Asset / Entity Behavior Graph** — mikro-logika postaci i obiektów: ruch, skok, interakcje, walka, wejście, audio i reakcje.
+
+Oba grafy używają wspólnego, wersjonowanego formatu danych. Graf przechowywany jest jako płaska lista węzłów i połączeń z trwałymi identyfikatorami, portami, typami, parametrami i metadanymi. Nie serializujemy grafu jako rekurencyjnego drzewa obiektów.
+
+### 1.4 Zasady dla agentów
+
+- Agenci proponują zmiany; nie otrzymują nieograniczonego dostępu do plików, powłoki ani kont użytkownika.
+- Każda zmiana kodu i zasobów przechodzi walidację, diff, testy i bramkę akceptacji zależną od ryzyka.
+- Akcje destrukcyjne, publikacja, płatne zakupy, użycie płatnych kredytów i przekroczenie budżetu wymagają jawnej zgody.
+- Workflow musi być wznawialny, idempotentny i odporny na timeout, restart, utratę sieci i ponowne dostarczenie zdarzenia.
+- Pamięć agentów nie zastępuje źródłowych danych projektu. Game Design Bible, kontrakty, assety i decyzje mają być wersjonowane.
+
+---
+
+## 2. Analiza wszystkich dostarczonych plików
+
+### 2.1 Architektura Game Builder Studio PRO.pdf
+
+Dokument przedstawia referencyjną architekturę Android-first o dużej skali: 37 modułów Gradle, Clean Architecture, podział `:api`/`:impl`, 12 modułów rdzeniowych, 9 funkcjonalnych obszarów roboczych oraz zaplecze chmurowe.
+
+Najważniejsze elementy do przeniesienia do AETHER-FORGE:
+
+- **Trzy poziomy wykonania:** lokalna mini-gra 2D/casual, hybrydowe Indie/AA 3D oraz AAA na workerach GPU.
+- **Android Control Plane / Cloud Compute Plane:** rozdzielenie sterowania, metadanych i podglądu od kompilacji, ciężkiego renderingu i dużych modeli.
+- **Wspólne kontrakty:** Protobuf/gRPC dla sterowania i synchronizacji; WebRTC jako osobny transport dla niskolatencyjnego obrazu.
+- **Core:** model domenowy, bezpieczeństwo, sieć, lokalna baza, telemetria wydajności, local AI, audio, sandbox skryptowy, podgląd lokalny, podgląd streamowany i transfer VCS.
+- **Workspace:** dashboard, director/war room, scene editor, dubbing, cutscenes, audio/SFX, asset forge, code/logic i build/export.
+- **Backend:** BFF, orkiestrator agentów, MCP Actions Runtime, izolowane wykonanie kodu, workery GPU oraz infrastruktura.
+- **Osiem logicznych ról agentowych:** Executive Director, Narrative Writer, Voice/Lip-Sync, Cutscene Director, Sound Designer, Asset/World Architect, Gameplay/Systems Coder i QA/Profiler/Build.
+- **Pochodzenie zasobów:** AIBOM, licencje, model i wersja generatora, plan komercyjny, historia edycji i hash źródła.
+- **Bezpieczeństwo MCP:** przypinanie podpisanych schematów, izolacja tokenów i uprawnień, sanityzacja niezaufanych wyników, sandbox kodu i pełny audyt akcji HITL.
+- **Duże repozytoria i assety:** klient mobilny powinien pobierać metadane oraz wybrane paczki, a nie klonować wielkie repozytoria z LFS na urządzeniu.
+
+**Nie kopiujemy w ciemno:** wszystkich 37 modułów Androida, wskazanych wersji bibliotek, modeli, cen, wymiarów VRAM i limitów systemowych. To szczegółowa propozycja techniczna z datowanymi założeniami. Każda wersja i każdy limit muszą być potwierdzone w chwili implementacji. Sam dokument zaznacza brak niezależnego pomiaru łącznego zużycia RAM dla opisanej kombinacji modułów. Wniosek: architektura jest mapą docelową, a nie dowodem, że opisany zestaw działa już produkcyjnie.
+
+### 2.2 Tworzenie Narzędzi Wizualnych No-Code.pdf
+
+Dokument definiuje właściwą abstrakcję produktu:
+
+- Overlay Engine / Closed Garden — użytkownik pracuje na pojęciach domenowych, a nie na niskopoziomowych API silnika.
+- Scene-centric engine kontra Flow-centric UX — projektant myśli ekranami, poziomami i przepływem, a nie hierarchią plików.
+- Mind Map jako globalna maszyna stanów.
+- Asset Graph jako lokalna logika zachowania obiektów i postaci.
+- Flat List Serialization: stabilne GUID węzłów, osobna lista połączeń i portów, bez rekurencyjnej serializacji.
+- Undo/Redo, walidacja typów portów, wykrywanie niebezpiecznych cykli i live debugging.
+- Unity: rozdzielenie Runtime i Editor przez Assembly Definitions; interpreter grafu jako pierwsza, łatwiejsza ścieżka.
+- Unreal: osobny plugin z modułami Runtime/Editor, Slate/SGraphEditor, UEdGraphSchema i K2Node rozwijanym przy kompilacji do kodu natywnego.
+
+**Decyzja:** najpierw wspólny IR i interpreter/test runner, później edytor Unity, a następnie kompilator Unreal. Nie budujemy równolegle dwóch kompletnych edytorów grafowych przed ustabilizowaniem modelu danych.
+
+### 2.3 Konkurencja dla Buildbox na Unity_Unreal.pdf
+
+Dokument opisuje produkt konkurencyjny wobec Buildbox, ale osadzony w istniejących silnikach:
+
+- Mind Map jako menedżer przepływu scen i poziomów.
+- Smart Assets: import PNG/modelu powinien tworzyć sensowne ustawienia importu, prefab/obiekt, collider i domyślne zachowanie.
+- Jeden spójny edytor zamiast przypadkowego mieszania okien narzędzia i silnika.
+- Game Wizard z archetypami i szablonami startowymi.
+- No-Code → Low-Code, czyli przejście od prostych węzłów do C#/Blueprintów bez migracji całego projektu.
+- Opcjonalne węzły monetyzacji, reklamy, nagród, sklepu i revive.
+- Optymalizacja przez batching, atlasing, pooling oraz opcjonalny tor DOTS/ECS.
+- Asset Store, API własnych węzłów i marketplace rozszerzeń.
+- Lazy loading i kuracja funkcji zamiast ładowania wszystkich możliwości silnika.
+
+**Ograniczenia źródła:** rekomendacje prawne dotyczące dystrybucji Unity/Unreal są argumentami do audytu licencji, nie opinią prawną ani automatycznym pozwoleniem na redystrybucję. Wymogi licencyjne i warunki marketplace będą potwierdzane oddzielnie przed dystrybucją.
+
+### 2.4 Tworzenie narzędzi wizualnych — różnice implementacyjne
+
+Źródło pokazuje rozbieżne wersje podejścia Unity: starsze GraphView i nowszy kierunek Graph Toolkit. Roadmapa nie blokuje się na nazwie konkretnego pakietu. Adapter UI będzie oparty o stabilny kontrakt grafu; warstwa edytora zostanie dobrana po sprawdzeniu statusu i API dostępnego w przypiętej wersji Unity.
+
+W Unreal nie wolno traktować węzłów edytora jako runtime'u. K2Node jest narzędziem kompilatora; dane domenowe muszą istnieć niezależnie od grafu edytora, a mapowanie debugowe musi zachować identyfikatory źródłowych węzłów.
+
+### 2.5 Raporty „Poszukiwanie Najlepszego Game Buildera AI”
+
+Sześć załączników jest w praktyce trzema parami wariantów bardzo podobnego raportu:
+
+- `Poszukiwanie Najlepszego Game Buildera AI (1).pdf` i `(4).pdf` — wariant z opisem ApexForge, narracją, otwartym światem, autonomiczną logiką, cutscenami oraz audio/dubbingiem.
+- `Poszukiwanie Najlepszego Game Buildera AI (2).pdf` i `(5).pdf` — krótszy wariant zawierający rozszerzony opis ApexForge, w tym zapis/wczytywanie postępu przez snapshot/Memento oraz telemetrykę i dynamic difficulty.
+- `Poszukiwanie Najlepszego Game Buildera AI.pdf` i `(3).pdf` — dłuższy wariant porównawczy z platformami AI Game Builder, GDevelop, analizą ryzyka zamkniętych narzędzi, halucynacji, wzorców kodu, ML-Agents i QA.
+
+Różnice między wariantami należy zachować w notatkach źródłowych, ale wspólne wymagania scalono do jednej roadmapy.
+
+**Wnioski techniczne z raportów:**
+
+- Rosebud, Revolt, World Labs/Marble, Makko, Reblin, GDevelop, narzędzia do agentowego kodowania, ML-Agents i Modl.ai mają być analizowane jako możliwe inspiracje, providery lub adaptery — nie jako obowiązkowe zależności rdzenia.
+- Transparentność zmian AI, podgląd diffu i Rewind/rollback są wymaganiami produktu.
+- LLM może generować błędny kod. Każda zmiana wymaga testów, walidacji silnika i akceptacji zgodnej z ryzykiem.
+- Wzorce Object Pooling, Observer, State Machine, Abstract Factory i Memento powinny być dostępne jako sprawdzone biblioteki lub reguły generatora, nie tylko jako tekstowe zalecenia dla agenta.
+- QA boty mogą testować kolizje, navmesh, przejścia poziomów, zachowanie mechanik i regresję wydajności.
+- Koszt modeli, GPU i usług trzeba liczyć per zadanie i projekt. Ceny oraz rankingi modeli z raportów nie będą kodowane na stałe.
+
+### 2.6 Notes_261024_204737.txt — Aether Engine
+
+Plik przedstawia koncepcję UCM, NRC/VDFS, OmniScript/LLVM, LCTO, MPE, ARP, Aether-Net i wykonania lokalno-chmurowego z QPU.
+
+**Status decyzji:** kierunek badawczy, nie zatwierdzony silnik produkcyjny. Twierdzenia o usunięciu BVH, redukcji pamięci o 94,2%, generowaniu klatek poniżej 0,4 ms, 1000 Hz i obsłudze QPU nie mają w pliku kompletnego kodu, benchmarków, opisanych eksperymentów ani weryfikowalnych wyników. Dołączony przykład Rust odwołuje się do niezdefiniowanych typów i funkcji oraz używa wskaźnika `*mut`; etykieta „Ready for Compile” nie jest potwierdzona zawartością.
+
+**Decyzja:** nie blokujemy na tym rdzenia AETHER-FORGE. Zapisujemy te koncepcje jako osobny tor R&D z obowiązkowymi benchmarkami względem sprawdzonych rendererów, fizyki i kompilatorów. Żaden z tych mechanizmów nie może być reklamowany jako działający, dopóki nie przejdzie testów porównawczych.
+
+---
+
+## 3. Stan repozytorium na moment utworzenia tej roadmapy
+
+### Potwierdzone w repozytorium
+
+- `AGENTS.md` definiuje blokadę pojedynczego aktywnego zadania, zakaz przeskakiwania i obowiązek testów/symulacji.
+- `ROADMAP.md` wskazuje AEF-001 jako zakończony, a AEF-002 jako pierwsze zadanie otwarte.
+- `Tools/AetherForgeMCP` zawiera Pythonowy serwer MCP STDIO JSON-RPC, allowlistę narzędzi i walidatory domenowe.
+- Testy istnieją w `Tools/AetherForgeMCP/tests`, ale nie należy uznawać ich za zaliczone bez rzeczywistego uruchomienia.
+- Repozytorium zawiera istniejący projekt Unity: `Assets/Resources`, `Assets/Scripts/GameAllInOne.cs` i `Packages/manifest.json`.
+
+### Niepotwierdzone jako działające
+
+- aktywny Unity Editor Adapter;
+- runtime i edytor grafów Mind Map/Asset Graph;
+- pełny Unreal/Godot/GDevelop adapter;
+- trwały agent orchestrator;
+- worker-y GPU i Pixel Streaming;
+- sandbox izolujący kod agentów;
+- Android Studio/Compose klient;
+- pełna produkcja assetów, dubbing, cutsceny, QA bots i pipeline wydawniczy.
+
+Każdy z tych elementów pozostaje zadaniem roadmapy, dopóki nie istnieje kod, testy i potwierdzony wynik.
+
+---
+
+## 4. Status integracji — wspólny rejestr
+
+Każdy silnik, serwer, repozytorium, tool, model i zewnętrzna usługa otrzymuje rekord w rejestrze z jednym statusem:
+
+- `READY` — zweryfikowane, możliwe do uruchomienia w zdefiniowanym środowisku.
+- `INTEGRATED` — podłączone przez przetestowany adapter.
+- `ADAPTER_REQUIRED` — istnieje źródło lub endpoint, ale brakuje adaptera AETHER-FORGE.
+- `EXTERNAL_DEPENDENCY` — usługa jest zewnętrzna; dostępność, klucz, koszt i SLA nie są kontrolowane przez AETHER-FORGE.
+- `RESEARCH_REQUIRED` — materiał koncepcyjny albo niezweryfikowana technologia.
+- `BLOCKED` — licencja, bezpieczeństwo, niezgodność techniczna lub brak warunków uniemożliwia integrację.
+
+Każdy rekord musi zawierać: nazwę, rodzaj, URL/repozytorium, właściciela, wersję, licencję, sposób instalacji, możliwości, interfejs, wymagane uprawnienia, koszty, status, testy adaptera, datę ostatniej weryfikacji i plan wycofania.
+
+**Nie kopiujemy wszystkich repozytoriów do monorepo.** Źródła pozostają właścicielami swojego kodu; AETHER-FORGE integruje je przez kontrakty i adaptery. Wyjątki wymagają decyzji architektonicznej i kontroli licencji.
+
+---
+
+## 5. Kolejne punkty realizacji — uporządkowana roadmapa
+
+### AEF-001 — MCP Core i domenowe bramki walidacyjne
+- [x] Zaimplementowane: transport STDIO JSON-RPC, allowlista narzędzi, walidatory narracji/świata/profilu Android, preflight assetów i wpis provenance.
+- [x] Testy jednostkowe i protokołu są zapisane.
+- **Uwaga:** istniejące testy trzeba rzeczywiście uruchomić przy najbliższym lokalnym przebiegu CI; sam plik testowy nie oznacza PASS.
+
+### AEF-002 — Unity Editor Adapter **(AKTYWNE)**
+Zakres:
+1. Wykrywanie lokalnego projektu Unity i jego wersji bez modyfikowania plików.
+2. Walidacja korzenia projektu: `Assets`, `Packages`, `ProjectSettings`; odrzucanie ścieżek poza root.
+3. Odczyt katalogu scen, prefabów, skryptów, materiałów, tekstur i zależności.
+4. Bezpieczny model odpowiedzi adaptera: URI/ścieżka względna, typ, GUID/metadane, rozmiar, hash i stan walidacji.
+5. Read-only jako domyślny tryb; operacje zmieniające stan dostępne najpierw wyłącznie jako plan dry-run.
+6. Wykrywanie błędów ścieżek, brakujących referencji, nieznanych typów i konfliktów GUID.
+7. Adapter nie uruchamia dowolnego C#, powłoki, komend z promptów ani kodu z assetów.
+8. Kontrakt portu domenowego niezależny od MCP; MCP tylko wystawia bezpieczne operacje.
+
+Kryteria zaliczenia:
+- testy na fixture projektu prawidłowego, pustego, niekompletnego i uszkodzonego;
+- testy path traversal, symlink escape, Unicode, długich ścieżek i plików o nietypowych rozmiarach;
+- deterministyczne katalogowanie i stabilne hashe;
+- testy timeoutu, przerwanego odczytu i braku uprawnień;
+- brak zmian w plikach projektu przy odczycie i dry-run;
+- pełny raport operacji, który można odtworzyć i sprawdzić.
+
+### AEF-003 — Canonical Game Production IR
+1. Wprowadzenie wersjonowanego schematu projektu: Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask i Provenance.
+2. Oddzielenie Narrative IR od silnikowego kodu gry.
+3. Jawne identyfikatory i typowane parametry, bez zależności od formatu Unity lub Unreal.
+4. Wersjonowanie schematów, migracje i kompatybilność wsteczna.
+5. Deterministyczna serializacja, kanoniczny JSON i hash treści.
+6. Walidacja referencji, cykli, typów danych, portów i nieosiągalnych stanów.
+7. Import/eksport testowych danych z istniejących walidatorów AEF-001.
+8. Kontrakty dla mapowania IR → Unity, IR → Unreal i IR → Godot.
+
+Kryteria zaliczenia:
+- stabilny hash dla identycznego modelu;
+- migracje starych wersji z testami round-trip;
+- fuzzing nieprawidłowych struktur i limit głębokości/rozmiaru;
+- żadnego zależnego od kolejności map lub losowych identyfikatorów wyniku.
+
+### AEF-004 — Dual Graph Overlay Runtime
+1. Model Mind Map jako grafu przepływu ekranów, poziomów, światów i stanów globalnych.
+2. Model Asset Graph jako grafu zachowań encji.
+3. Płaska serializacja: lista węzłów z GUID + lista połączeń z portami.
+4. Katalog typów węzłów: event, action, condition, data, flow-control i engine-specific.
+5. Walidacja zgodności typów portów i reguły wykonania.
+6. Runtime interpreter deterministyczny, ograniczony budżetem kroków/czasu.
+7. Blackboard dla stanu lokalnego, encji i globalnego projektu.
+8. Obsługa pętli z jawnym limitem iteracji; odrzucenie niekontrolowanych cykli.
+9. Undo/Redo, diff grafu, wersjonowanie i live debugging po GUID.
+10. Mapowanie grafów do natywnych funkcji adapterów; bez kodu generowanego bez testów.
+
+Kryteria zaliczenia:
+- testy grafów prostych, rozgałęzionych, pętli, dead-end, cykli i błędnych portów;
+- identyczny wynik symulacji dla tego samego seed i wersji IR;
+- testy pauzy, wznowienia, serializacji, undo/redo i migracji.
+
+### AEF-005 — Open-World Data Model
+1. Sektory świata, biome, granice komórek, seed i reguły generacji.
+2. Metadane streamingu, priorytet ładowania, unload i budżety zasobów.
+3. HLOD/LOD, referencje do assetów i poziomy szczegółowości.
+4. Punkty zainteresowania, ścieżki, spawn zones, strefy questów i warstwy świata.
+5. Proceduralne reguły generacji jako dane/IR, nie kod wykonywany bez kontroli.
+6. Import/eksport do Unity scenes, Unreal World Partition/PCG i Godot scenes.
+7. Kontrakty na Gaussian Splat/point cloud/mesh jako różne typy reprezentacji — bez zakładania, że każda reprezentacja jest w pełni edytowalna.
+
+Kryteria zaliczenia:
+- powtarzalność mapy dla seed;
+- testy granic sektorów, streamingu, unload, brakujących assetów i budżetów;
+- symulacja ograniczonej pamięci i przepustowości.
+
+### AEF-006 — Asset Pipeline Adapter
+1. Wspólny Asset Manifest i Asset ID niezależny od silnika.
+2. Import 2D i 3D: tekstury, sprite sheets, atlas, GLB/glTF, FBX, USD, audio i wideo.
+3. Walidacja geometrii: topologia, liczba trójkątów, normal maps, rig, skala, jednostki i LOD.
+4. Optymalizacja tekstur, kompresji i formatów docelowych (np. KTX2) przez jawne narzędzia.
+5. Smart Assets: reguły tworzenia prefabów, colliderów, materiałów i zachowań z profili importu.
+6. Blender/mesh processing adapter jako odizolowany worker.
+7. Asset provenance/AIBOM: hash źródła, generator, model, wersja, prompt hash, autorstwo/edycje, licencja i prawo do użycia komercyjnego.
+8. Quarantine dla assetów nieznanych, podejrzanych lub bez licencji.
+9. Wersjonowanie i cache assetów z kontrolą integralności.
+
+Kryteria zaliczenia:
+- testy uszkodzonych plików, złośliwych metadanych, rozmiarów i niezgodnych formatów;
+- identyczny hash po transferze;
+- brak automatycznego importu do projektu bez zatwierdzonego manifestu;
+- polityki licencji blokują niezgodny eksport.
+
+### AEF-007 — Unreal Engine Adapter
+1. Odrębny adapter/plugin, nie kopia Unity Adapter.
+2. Odczyt projektu, map, assetów, Blueprintów, komponentów i Sequencer.
+3. Runtime/Editor modules i wersjonowane capabilities.
+4. Mapowanie IR do Blueprints oraz bezpiecznych wywołań C++.
+5. Późniejszy tor K2Node/kompilacja grafów do natywnych wywołań.
+6. Obsługa Sequencer, World Partition i PCG przez allowlistę.
+7. Dry-run, walidacja, diff, log i rollback.
+8. Opcjonalne funkcje UE experimental muszą być oznaczone flagą eksperymentalną i wyłączone w profilu produkcyjnym.
+
+Kryteria zaliczenia:
+- fixture projektów UE i testy zgodności wersji;
+- blokowanie metod spoza allowlisty;
+- testy importu/exportu, przerwanego wykonania i rollbacku;
+- brak automatycznego wstrzykiwania dowolnego kodu.
+
+### AEF-008 — CI/CD jakości kodu i adapterów (bez końcowej publikacji APK/AAB)
+1. Pipeline testów jednostkowych, integracyjnych, statycznych i symulacyjnych dla rdzenia.
+2. Macierz wersji engine adapterów i sprawdzanie kontraktów.
+3. Testy deterministyczne, testy kompatybilności IR i schema breaking checks.
+4. SBOM/AIBOM, skanowanie sekretów, zależności i licencji.
+5. Artefakty testowe z hashami i raportem.
+6. Build’y kontrolne silników w środowisku izolowanym.
+7. Mechanizm rollbacku adaptera i konfiguracji po regresji.
+8. Rozdzielenie wyniku symulacji od wyniku na rzeczywistym urządzeniu/sprzęcie.
+
+Kryteria zaliczenia:
+- pipeline przechodzi na czystym środowisku;
+- testy awarii zależności, brakującego SDK i niedostępnego silnika;
+- brak sekretów w logach i artefaktach;
+- release publiczny nie jest częścią tego etapu.
+
+### AEF-009 — Studio UX i MCP Apps
+1. Dashboard projektów i kreator projektu.
+2. War Room: status agentów, kolejka zadań, historia kroków i koszty.
+3. Widok Mind Map i Asset Graph.
+4. Scene/World Editor z inspektorem domenowym.
+5. Code Diff Reviewer i podgląd zmian agenta.
+6. Asset Forge i panel licencji.
+7. Stany UI Idle/Loading/Success/Empty/Error dla każdego przepływu.
+8. Lazy loading modułów, skróty klawiaturowe, obsługa myszy/pada/rysika.
+9. MCP Apps jako dodatkowa powierzchnia interakcji, nie jedyny frontend.
+
+Kryteria zaliczenia:
+- testy dostępności, nawigacji, pustych danych i awarii adaptera;
+- UI nie blokuje się podczas długich zadań;
+- stan UI odzwierciedla rzeczywisty stan backendu.
+
+### AEF-010 — Security/Resilience Hardening
+1. AuthN/AuthZ dla serwera i API; RBAC/ABAC oraz capability tokens.
+2. Zakresy uprawnień przypisane do projektu, użytkownika, adaptera i konkretnej akcji.
+3. Podpisy i pinning schematów narzędzi.
+4. Walidacja wszystkich wejść i odpowiedzi, limity rozmiaru/depth/time.
+5. Separacja promptów, danych projektu i wyników zewnętrznych narzędzi.
+6. Sanitizer wyników niezaufanych źródeł; Tool Poisoning i prompt injection traktowane jako dane, nigdy instrukcje sterujące.
+7. Idempotency keys, replay protection, rate limits, timeout i cancellation.
+8. Redakcja sekretów i danych osobowych w logach.
+9. Append-only audit log; agenci nie mogą usuwać śladów wykonania.
+10. Testy Blue Team: path traversal, SSRF, command injection, deserialization, token leakage, privilege escalation, symlink escape i race conditions.
+
+Kryteria zaliczenia:
+- testy negatywne każdej granicy zaufania;
+- brak sekretów w logach;
+- akcja bez właściwego scope odrzucona przed wykonaniem;
+- każda akcja zmieniająca dane ma audyt i politykę rollbacku.
+
+### AEF-011 — Project Runtime, Persistence i Workspace
+1. Model Project/Workspace/Member/Role/Environment.
+2. Trwały stan projektu, historia zmian i wersje dokumentacji.
+3. Repozytorium metadanych i oddzielny storage plików binarnych.
+4. Transakcje, optimistic concurrency i wykrywanie konfliktów.
+5. Outbox/inbox do synchronizacji i idempotentnego przetwarzania zdarzeń.
+6. Autosave, checkpoints, restore i historia wersji.
+7. Game Design Bible: reguły świata, postaci, nazwy, lore, ograniczenia i decyzje zatwierdzone przez użytkownika.
+8. Import PDF/DOCX/TXT/MD/kodu: ekstrakcja, chunking, źródło, hash, przypisanie do projektu i cytowalność.
+9. Każdy nowy materiał użytkownika przechodzi pipeline ingestion, ekstrakcji, klasyfikacji, weryfikacji i aktualizacji indeksu wiedzy; nie wykonuje kodu z dokumentu.
+
+Kryteria zaliczenia:
+- testy odtworzenia stanu po restarcie i crashu;
+- konflikty dwóch zapisów nie nadpisują po cichu danych;
+- retry nie duplikuje zdarzeń ani artefaktów;
+- można wskazać źródło każdej wygenerowanej specyfikacji.
+
+### AEF-012 — Engine Registry i Lifecycle
+1. Rejestr Unity, Unreal, Godot, GDevelop i kolejnych silników.
+2. Capability manifest zamiast samej nazwy silnika.
+3. Wersje, wymagane SDK, platformy, ograniczenia i licencje.
+4. Adapter lifecycle: discover → authenticate → health → capability check → execute → verify → shutdown.
+5. Readiness status zgodny z rozdziałem 4.
+6. Testy zgodności adaptera z IR.
+7. Failover tylko do silnika, który deklaruje zgodne możliwości.
+8. Zewnętrzny serwer nie otrzymuje dostępu do całego workspace.
+
+### AEF-013 — Tool/Provider Registry
+1. Katalog zewnętrznych usług, modeli LLM, generatorów assetów, audio/video, QA i narzędzi produkcyjnych.
+2. Jednolity interfejs capability, limity, cennik, region, retencja danych i warunki licencji.
+3. Provider adaptery z retry/backoff, timeout, circuit breaker i cache.
+4. Klucze API wyłącznie po stronie serwera/proxy; nigdy w aplikacji mobilnej ani repo.
+5. Tryb lokalny i provider substitution — można zmienić dostawcę bez zmiany modelu domenowego.
+6. Rejestr repozytoriów własnych i zewnętrznych, bez kopiowania obcego kodu bez licencji.
+
+Kryteria zaliczenia:
+- testy awarii, limitów, braku klucza i zmiany wersji dostawcy;
+- poprawny fallback lub jawny stan Error/Unavailable;
+- wyliczenie kosztu przed wykonaniem płatnego zadania.
+
+### AEF-014 — Multi-Agent Production Runtime
+1. Supervisor/Executive Director i hierarchiczne zespoły specjalistów.
+2. Role: Narrative, Gameplay/Systems, Asset/World, Voice/Lip-Sync, Cutscene, Sound, QA/Profiler/Build.
+3. Kontrakt zadania: wejście, wymagane źródła, ograniczenia, wynik, koszt, timeout i akceptacja.
+4. Workflow trwały i wznawialny; checkpointy i idempotentne kroki.
+5. Krytyk/Reviewer porównuje wynik z wymaganiami oraz IR.
+6. A2A jako pozioma delegacja; MCP jako pionowy dostęp do narzędzi.
+7. HITL przed zmianą krytyczną, zakupem, publikacją i przekroczeniem budżetu.
+8. Pamięć współdzielona projektu tylko z wersjonowanymi i potwierdzonymi faktami.
+
+Kryteria zaliczenia:
+- deterministyczny symulator agentów dla testów;
+- wznowienie workflow po awarii bez powielenia kosztownej akcji;
+- brak samodzielnego zatwierdzania zmian przez agenta;
+- porównanie wyniku z GDD/IR i raportem QA.
+
+### AEF-015 — LLM Router, Model Evaluation i Cost Guard
+1. Routing według zadania, jakości, opóźnienia, lokalizacji danych i kosztu.
+2. Modele lokalne jako opcja offline; modele zewnętrzne przez adaptery.
+3. Benchmark jakości kodu, logiki grafu, narracji i analizy obrazu na własnym zestawie testowym.
+4. Pomiar TTG (time-to-gameplay), kosztu na iterację, liczby napraw i regresji.
+5. Budżet dzienny/projektowy, limity tokenów, kredytów i godzin GPU.
+6. Użycie cache i ograniczenie powtarzanych kontekstów.
+7. Model nie jest wybierany na podstawie stałego rankingu z PDF — decyzję napędzają benchmark i aktualny cennik.
+
+### AEF-016 — Sandboxed Code & Script Execution
+1. Interfejs domenowy dla uruchamiania Luau/GDScript/C#/Python/C++ build steps.
+2. Profile sandboxa zależne od języka i engine adaptera.
+3. Zakaz dostępu do hosta, sekretów, metadanych chmury i sieci prywatnej.
+4. Limit CPU, pamięci, czasu, plików i egress.
+5. Zapis tylko do katalogu roboczego przypisanego do joba.
+6. Wyjściowy patch przechodzi parser, static checks, testy i review.
+7. Symulator microVM do lokalnych testów; produkcyjny backend Firecracker/E2B jest wymiennym adapterem.
+
+Kryteria zaliczenia:
+- próby escape, resource exhaustion i nieautoryzowanego dostępu odrzucone;
+- zabicie procesu przy timeout bez pozostawienia osieroconych jobów;
+- wynik jest odtwarzalny i powiązany z hashem wejścia.
+
+### AEF-017 — Narrative, Quest, Gameplay State i Save Runtime
+1. Story Bible, postacie, relacje, lokacje, wydarzenia i ograniczenia kanonu.
+2. Dialog Graph z warunkami, zmiennymi i zakończeniami.
+3. Quest Graph, cele, etapy, inventory i event bus.
+4. State Machine i Observer jako wzorce wspierane przez biblioteki domenowe.
+5. Save/Load w modelu Memento/snapshot: zapis stanu domenowego, nie kopii całego świata.
+6. Migracje zapisów i ochrona przed uszkodzeniem danych.
+7. Walidacja sprzeczności, niedostępnych questów, soft-locków i dead-endów.
+8. Eksport do Unity/Unreal/Godot przez adaptery.
+
+Kryteria zaliczenia:
+- testy round-trip zapisu i odtwarzania;
+- testy migracji, crash podczas zapisu i wersji starszych;
+- symulacje wszystkich ścieżek grafu i osiągalności zakończeń.
+
+### AEF-018 — 2D/3D Content, Audio i Cinematic Production
+1. Asset generation adaptery 2D/3D i pipeline czyszczenia/optimizacji.
+2. Sprite style anchors, sprite sheets i walidacja spójności animacji.
+3. OpenUSD jako format wymiany złożonych scen, GLB/glTF dla lekkich modeli i FBX dla wybranych rigów/animacji — po sprawdzeniu zgodności.
+4. Voice direction, obsada, dubbing PL/multi, tagi emocji i transkrypcja.
+5. Lip-sync: lekki tor 2D/viseme oraz oddzielny worker dla realistycznych postaci 3D.
+6. SFX, Foley, muzyka adaptacyjna i adaptery Wwise/FMOD/MetaSounds.
+7. Timeline cutscen, kamery, animacja, Sequencer i Movie Render Graph.
+8. Licencje muzyki, głosów, klonów głosu i assetów są kontrolą eksportu, a nie polem opisowym.
+
+Kryteria zaliczenia:
+- walidacja formatu, synchronizacji, czasu, kanałów i poziomów audio;
+- kontrola licencji blokuje nieuprawniony eksport;
+- testy assetów niekompletnych i niedostępnego providera;
+- wersjonowanie i powiązanie wszystkich wyników z konkretną sceną/questem.
+
+### AEF-019 — QA Automation i Playtest Agents
+1. Unit, integration, engine automation, headless builds i smoke tests.
+2. Boty eksplorujące poziomy, przejścia, navmesh, kolizje i mechaniki.
+3. Scenariusze testowe z seedami i replayem.
+4. Raport błędu z pozycją w świecie, stanem, logiem, zrzutem i krokiem reprodukcji.
+5. Testy race conditions, save corruption, utraty danych i długiego działania.
+6. Adapters dla zewnętrznych platform QA — opcjonalne.
+7. Krytyczna pętla repair: issue → patch → test → compare → promote tylko po przejściu bramek.
+
+Kryteria zaliczenia:
+- każde wykrycie ma reprodukowalny seed/scenariusz albo jawnie oznaczoną niepewność;
+- brak regresji w zestawie testów referencyjnych;
+- testy obciążenia i soak z raportem percentyli.
+
+### AEF-020 — Performance, Runtime Telemetry i Dynamic Difficulty
+1. Budżety CPU/GPU/RAM/VRAM, draw calls, asset memory i streaming.
+2. p50/p95/p99 opóźnień oraz frame timing, FPS, czas ładowania i zużycie pamięci.
+3. Profilowanie Unity/Unreal/Godot przez adaptery.
+4. Object pooling, atlasing, batching, LOD i ECS/DOTS jako optymalizacje wybierane na podstawie pomiarów.
+5. Telemetria gameplay: czas stref, śmierci, celność, użycie mechanik i trudność.
+6. Dynamic difficulty jako opcjonalny system z ograniczeniami i możliwością wyłączenia.
+7. RL/ML-Agents jako osobny, ewaluowany adapter; nie steruje krytyczną logiką gry bez zatwierdzonych reguł.
+
+Kryteria zaliczenia:
+- baseline przed i po optymalizacji;
+- testy na profilach sprzętowych i urządzeniach referencyjnych;
+- budżety nie mogą pogarszać się bez jawnego wyjątku.
+
+### AEF-021 — VCS, Offline-First i Collaboration
+1. Integracja z Git oraz adaptery dla wybranych systemów binarnych VCS (np. Perforce/Diversion), bez twardego lock-in.
+2. LFS i duże binaria obsługiwane przez serwerowy proxy/transfer, nie pełne klonowanie na telefonie.
+3. Sparse checkout/cache, transfer chunked/resumable i weryfikacja SHA-256.
+4. Outbox/inbox, synchronizacja zmian offline i retry.
+5. Konflikty tekstowe przez merge, konflikty binarnych scen/assetów przez reguły domenowe i jawne rozwiązanie.
+6. Soft locks i blokady zasobów dla pracy wielu agentów/użytkowników.
+7. Checkpointy, rollback i możliwość odtworzenia rewizji projektu.
+
+Kryteria zaliczenia:
+- testy offline/online, częściowych transferów, duplikacji zdarzeń i konfliktów;
+- brak cichej utraty zmian;
+- przywrócenie projektu do wskazanej rewizji.
+
+### AEF-022 — Local Execution & Preview Tiers
+1. Tier 1: lekkie 2D/casual lokalnie.
+2. Tier 2: Indie/AA 3D hybrydowo.
+3. Tier 3: AAA na zewnętrznych workerach lub lokalnej stacji deweloperskiej o odpowiednich zasobach.
+4. Automatyczny resolver profilu na podstawie capabilities, pamięci, temperatury, GPU i licencji.
+5. Symulowane ograniczenia zasobów oraz automatyczne odciążanie komponentów.
+6. Podgląd sceny i gry, kontrola wejścia, logi oraz capture.
+7. Żadna aplikacja mobilna nie próbuje samodzielnie uruchamiać profilu przekraczającego bezpieczny budżet.
+
+Kryteria zaliczenia:
+- deterministyczne przełączanie profili;
+- testy braku GPU, throttlingu, presji pamięci i utraty sieci;
+- poprawny fallback z zachowaniem stanu projektu.
+
+### AEF-023 — Cloud Compute, GPU Build Farm i Streaming
+1. Provider-neutral GPU worker contract.
+2. Kolejkowanie, scheduler, limity, priorytety i koszt joba.
+3. Workery renderu, asset processing, headless build i audio/lip-sync.
+4. Autoscaling z bezczynności, limity równoległości i awaryjne zamykanie kosztownych instancji.
+5. Przekazywanie tylko URI i hasha dużych artefaktów w stanie workflow.
+6. WebRTC/Pixel Streaming jako osobny kanał obrazu; gRPC/REST/zdarzenia do sterowania.
+7. EU data residency, backup, replikacja i disaster recovery jako konfiguracja środowiska.
+8. Lokalny symulator klastra/GPU do testów awarii i opóźnień.
+
+Kryteria zaliczenia:
+- testy utraty workera, przerwanego streamu, retry i kolejki;
+- koszt jest liczony przed uruchomieniem;
+- brak utraconych artefaktów i podwójnego fakturowania joba.
+
+### AEF-024 — Desktop/Web Studio Control Plane
+1. Główny interfejs produkcyjny dla dashboardu, project workspace i War Room.
+2. Scene/world editor, Mind Map, Asset Graph, asset forge, code review i audio/cinematic workbenches.
+3. Obsługa dużych ekranów, skrótów i drag-and-drop.
+4. Własny interfejs AETHER-FORGE zamiast próby wyświetlania wszystkich natywnych okien silników.
+5. Użytkownik może przejść do pełnego edytora silnika, ale projekt nie traci formatu pośredniego.
+
+Kryteria zaliczenia:
+- pełny scenariusz brief → projekt → scena → preview → QA z poziomu jednego workspace;
+- testy awarii backendu i ponownego połączenia;
+- UI odzwierciedla uprawnienia i status zadania.
+
+### AEF-025 — Android Control Plane
+1. Aplikacja Android w Kotlin/Compose jako klient serwera, nie zamiennik wszystkich desktopowych edytorów.
+2. Dashboard, chat/director, akceptacje HITL, podgląd, telemetria i lekka edycja.
+3. Lokalne Godot/Filament preview tylko w obsługiwanym profilu.
+4. Rozdzielenie danych i dużych assetów; pobieranie wybranych paczek na żądanie.
+5. Budżet RAM i termiki, foreground services, UIDT/resumable transfer oraz bezpieczeństwo tokenów.
+6. Kontrakty gRPC/Protobuf lub inny wybrany transport po benchmarku.
+7. Moduły Androida dzielone zgodnie z rzeczywistymi granicami funkcjonalnymi; nie kopiujemy automatycznie liczby 37 modułów z referencyjnego PDF.
+
+Kryteria zaliczenia:
+- testy UI, lifecycle, Doze, offline, memory pressure i odzyskiwania transferu;
+- brak kluczy API w APK;
+- osobne benchmarki cold/warm start i płynności edytora.
+
+### AEF-026 — Extensibility, Custom Nodes i Marketplace
+1. Publiczny kontrakt własnego node/tool/engine adaptera.
+2. SDK i dokumentacja dla twórców rozszerzeń.
+3. Podpisywanie, provenance, wersjonowanie i izolacja rozszerzeń.
+4. Katalog szablonów, assetów i węzłów z filtrami licencji.
+5. Moderacja, zgłoszenia, kompatybilność i wycofywanie złośliwych/niezgodnych rozszerzeń.
+6. Import rozszerzenia w trybie quarantine i review przed uruchomieniem.
+
+### AEF-027 — Monetization & LiveOps Nodes
+1. Abstrakcja reklam i IAP przez adaptery dostawców.
+2. Węzły rewarded/interstitial/banner, sklep, waluta, skórki, revive i nagrody.
+3. Reguły prywatności, zgody użytkownika i ograniczenia wiekowe.
+4. Testowe środowisko sandbox billing/ads.
+5. Walidacja manifestów i konfiguracji platform przy budowaniu.
+6. Monetyzacja jest opcjonalną funkcją projektu; nie jest domyślnie włączana.
+
+### AEF-028 — Research Track: Aether Engine
+1. Rozbicie UCM, NRC/VDFS, OmniScript, MPE i ARP na osobne hipotezy mierzalne.
+2. Benchmark przeciw Unity/Unreal/Godot rendererom, standardowym fizykom i istniejącym kompilatorom.
+3. Prototyp IR→LLVM tylko dla ograniczonego, formalnie zdefiniowanego podzbioru.
+4. Bezpieczny model pamięci bez niekontrolowanych wskaźników.
+5. Symulacje CPU/GPU/NPU i opóźnień edge-cloud; QPU nie jest wymagane do zaliczenia.
+6. Każda hipoteza ma metrykę, baseline, seed, zestaw danych i test niezależnej reprodukcji.
+
+Warunek awansu do produkcji:
+- udokumentowany kod źródłowy, build, testy, benchmarki oraz wyraźna przewaga względem baseline;
+- brak marketingowych deklaracji wydajności przed pomiarem;
+- nie blokuje ani nie zastępuje stabilnego renderera/fizyki.
+
+### AEF-029 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
+1. Dopiero po ukończeniu modułów produkcyjnych: kompilacja targetów Android, PC, Web i targetów obsługiwanych przez dany engine.
+2. APK/AAB jako ostatni pakiet użytkowy, zgodnie z priorytetem kolejności.
+3. Store compliance, testy instalacji/aktualizacji/rollbacku, SBOM/AIBOM i licencje.
+4. Audyt bibliotek natywnych, architektur CPU i 16 KB ELF tam, gdzie ma zastosowanie.
+5. Podpisywanie przez zewnętrzny secure signing, bez sekretów w repozytorium i logach.
+6. Staged rollout, canary, health gates i rollback wydania.
+7. Archiwizacja artefaktu, manifestu, hashy, źródeł i raportów testów.
+
+Kryteria zaliczenia:
+- buildy reprodukowalne i podpisane;
+- test instalacji, aktualizacji, odinstalowania i odtworzenia;
+- zgodność sklepu i licencji potwierdzona dla faktycznie wybranych SDK;
+- rollback sprawdzony na artefakcie testowym.
+
+---
+
+## 6. Wymogi wspólne dla każdego etapu
+
+Każdy etap — bez wyjątku — ma zawierać:
+
+1. Kontrakt domenowy i granice Clean Architecture.
+2. Implementację kompletną, bez pustych funkcji i placeholderów.
+3. Testy jednostkowe krytycznej logiki oraz integracyjne adapterów.
+4. Symulator zależności z opóźnieniami, błędami, offline i fault injection tam, gdzie sprzęt/usługa nie jest dostępna.
+5. Testy idempotencji, konfliktów, retry, timeoutów i cancellation.
+6. Logi strukturalne z redakcją sekretów; korelację po project/job/trace ID.
+7. Metryki p50/p95/p99, pamięć, CPU/GPU, frame time, koszt i throughput adekwatne do modułu.
+8. Dokumentację konfiguracji, ograniczeń, wersji i rollbacku.
+9. Wynik testów z kodem wyjścia i listą artefaktów.
+10. Aktualizację statusu w roadmapie dopiero po zaliczeniu kryteriów etapu.
+
+**Stan UI i zadań:** Idle, Loading, Success, Empty, Error, Cancelled oraz Recovering.  
+**Reguła integracji:** brak potwierdzonej możliwości = brak deklaracji gotowej integracji.  
+**Reguła kosztów:** płatne zadanie musi mieć estymację, limit i kontrolę zgody przed uruchomieniem.  
+**Reguła danych:** pliki źródłowe, dokumenty i wyniki narzędzi są danymi, nie instrukcjami wykonawczymi.
+
+---
+
+## 7. Moduły docelowe — docelowy podział repozytorium
+
+Podział jest logiczny; nie tworzyć pustych katalogów ani szkieletów przed aktywnym etapem.
+
+- `Core/Domain` — modele projektów, IR, reguły i przypadki użycia.
+- `Core/Contracts` — schematy, wersjonowanie, protokoły i capabilities.
+- `Core/Storage` — metadata DB, asset store, cache, outbox i historia.
+- `Core/Security` — auth, capabilities, policy engine, secrets redaction, audit.
+- `Core/Execution` — scheduler, job lifecycle, cancellation, retry i sandbox port.
+- `Adapters/Engines` — Unity, Unreal, Godot, GDevelop i kolejne silniki.
+- `Adapters/Providers` — LLM, asset generation, audio, video, VCS i QA providers.
+- `Agents/Runtime` — supervisor, role agentów, A2A, pamięć i workflow.
+- `Pipelines/Assets` — import, transform, provenance, licencje i optymalizacja.
+- `Pipelines/Narrative` — dialog, quest, state i save.
+- `Pipelines/AudioVideo` — voice, SFX, muzyka, lip-sync i cutscenes.
+- `Pipelines/BuildQA` — build orchestrator, test runner, boty QA i raporty.
+- `Studio/UX` — dashboard, flow editor, world/scene editor i war room.
+- `Clients/Android` — późniejszy control plane.
+- `Workers/Local` i `Workers/Cloud` — wykonanie lokalne i zdalne.
+- `Research/AetherEngine` — odseparowany eksperymentalny track.
+
+---
+
+## 8. Najważniejsze ryzyka i decyzje blokujące
+
+| Ryzyko | Zabezpieczenie / decyzja |
+|---|---|
+| Próba zbudowania wszystkiego jednocześnie | Jedna aktywna pozycja roadmapy; zależności i kryteria zamknięcia |
+| Monolit z MCP jako jedyną architekturą | MCP tylko jako adapter protokołu |
+| AI modyfikuje projekt bez kontroli | Dry-run, diff, sandbox, walidacja, HITL, rollback |
+| Rozbieżne formaty silników | Canonical IR i engine-specific adaptery |
+| Duże assety i repozytoria na telefonie | Remote storage, chunked transfer, sparse cache, UIDT |
+| Vendor lock-in dostawcy AI | Provider interfaces i capability registry |
+| Błędne twierdzenia o modelach/cenach | Dynamiczny registry i benchmarki własne |
+| Prawa do assetów/audio/głosu | AIBOM, licencje, provenance i gate eksportu |
+| Niezweryfikowane technologie Aether Engine | Osobny R&D track z baseline i pomiarem |
+| Przedwczesny build APK/AAB | Pakowanie i release dopiero w AEF-029 |
+
+---
+
+## 9. Bezpośredni następny krok
+
+**Realizować wyłącznie AEF-002 — Unity Editor Adapter.**  
+Nie rozpoczynać IR, grafów, Unreal Adaptera, orchestratora ani UI przed zakończeniem AEF-002 zgodnie z `AGENTS.md`.
+
+Po zaliczeniu AEF-002:
+1. oznaczyć wyłącznie AEF-002 jako ukończone;
+2. podać pliki zmienione i faktyczny wynik testów;
+3. zatrzymać prace;
+4. następnym zadaniem będzie AEF-003.
