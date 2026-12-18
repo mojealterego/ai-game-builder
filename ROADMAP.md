@@ -577,7 +577,7 @@ Warunek awansu do produkcji:
 - brak marketingowych deklaracji wydajności przed pomiarem;
 - nie blokuje ani nie zastępuje stabilnego renderera/fizyki.
 
-### AEF-029 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
+### AEF-038 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
 1. Dopiero po ukończeniu modułów produkcyjnych: kompilacja targetów Android, PC, Web i targetów obsługiwanych przez dany engine.
 2. APK/AAB jako ostatni pakiet użytkowy, zgodnie z priorytetem kolejności.
 3. Store compliance, testy instalacji/aktualizacji/rollbacku, SBOM/AIBOM i licencje.
@@ -652,7 +652,7 @@ Podział jest logiczny; nie tworzyć pustych katalogów ani szkieletów przed ak
 | Błędne twierdzenia o modelach/cenach | Dynamiczny registry i benchmarki własne |
 | Prawa do assetów/audio/głosu | AIBOM, licencje, provenance i gate eksportu |
 | Niezweryfikowane technologie Aether Engine | Osobny R&D track z baseline i pomiarem |
-| Przedwczesny build APK/AAB | Pakowanie i release dopiero w AEF-029 |
+| Przedwczesny build APK/AAB | Pakowanie i release dopiero w AEF-038 |
 
 ---
 
@@ -666,3 +666,358 @@ Po zaliczeniu AEF-002:
 2. podać pliki zmienione i faktyczny wynik testów;
 3. zatrzymać prace;
 4. następnym zadaniem będzie AEF-003.
+
+
+---
+
+## 10. Uzupełnienie roadmapy po analizie kolejnej partii 10 plików
+
+Ta partia rozszerza zakres AETHER-FORGE o: autonomiczne studio agentowe, osobny silnik Aetheris, semantyczny projektant UI QFV, fotogrametryczno-geograficzny generator światów GLS, natywny kreator Android-first, federację serwerów i wtyczek, oraz edukacyjny tor 2D/Pygame.
+
+Dokumenty mają różny poziom dojrzałości. Specyfikacje architektoniczne są traktowane jako wymagania/koncepcje; nie jako potwierdzenie istniejącej implementacji. Szczegóły wersji, cen, licencji i premier z datą 2026/2027 muszą być ponownie zweryfikowane przed wdrożeniem.
+
+### 10.1 Notes_261024_213614.pdf — Aether Studio / Cognitive Agent Grid
+
+**Wartość:** opisuje docelowe studio produkcyjne, w którym użytkownik przekazuje fabułę, lore i moodboard, a system prowadzi produkcję poprzez wyspecjalizowanych agentów.
+
+Elementy włączone do projektu:
+- Cognitive Agent Grid (CAG) z Core Director i wyspecjalizowanymi zespołami Narrative, Art, Systems, Automation i QA.
+- Master Intent Graph (MIG) jako formalny plan nadrzędny projektu.
+- NeuroBus jako kontraktowa magistrala zdarzeń i danych pomiędzy agentami.
+- Komunikacja przez walidowane JSON Schema; payloady binarne przez referencje do artefaktów, nie przez nieograniczone wiadomości tekstowe.
+- Agent Core Director: dekompozycja briefu, delegowanie, rozwiązywanie konfliktów narracja–mechanika, budżet obliczeń i priorytety.
+- Narrative & Systems: quest trees, dialogi rozgałęzione, profile NPC, reguły ekonomii, statystyki i balans.
+- Generative Art Director: style bible/style anchors, spójność postaci i świata, kontrola jakości generowanych assetów.
+- Low-Level Systems Architect: mapowanie specyfikacji na kontrakty, komponenty i adaptery silników.
+- Automation Integrator: przekładanie zatwierdzonych zadań na wykonawcze workflow.
+- QA/Profiling Matrix: testy logiczne, narracyjne, techniczne i wydajnościowe.
+- War Room / Director Control: nadzór nad postępem, konfliktami, kosztami, akceptacjami i historią decyzji.
+
+**Korekta architektoniczna:** NeuroBus nie może być kanałem „dowolnych wektorów intencji” bez kontraktu. Będzie to event bus z wersjonowanymi schematami, correlation ID, idempotency key, trace ID, limitami payloadu, ACL per topic i dead-letter queue. Komunikaty agentów są danymi, nie instrukcjami omijającymi polityki.
+
+### 10.2 Notes_261024_203029.pdf — QFV / Quantum Functional Vector
+
+**Wartość:** rozszerza Studio UX poza edytor grafów. QFV ma być semantycznym projektantem interfejsów, w którym elementy są komponentami funkcjonalnymi, a nie tylko kształtami.
+
+Wymagania:
+- QFV Object Graph z geometrią, rolą semantyczną i regułami zachowania komponentu.
+- Węzły UI: Button, Input, Grid, Section, Container, Navigation, Overlay, Form i inne komponenty domenowe.
+- Semantyczna hierarchia rodzic–dziecko, layout Flex/Grid, constraints, min/max width, padding i marginesy.
+- Responsive relayout/reflow, przełamywanie siatek, adaptacja tekstu, typografia, wykrywanie kolizji i zachowanie breakpointów.
+- Trzy zsynchronizowane reprezentacje: Canvas, Semantic Object Graph i Code Generator.
+- Design-to-Code bez ręcznego przepisywania makiet: generator tworzy kod i testy komponentów na podstawie semantycznego grafu.
+- Podgląd interakcji i stanów, responsywność i walidacja dostępności.
+- Zero Handoff jako cel: UI projektu jest żywą implementacją, a nie statycznym obrazkiem.
+
+**Zakres eksportu:** web (React/TypeScript), Android (Compose) i UI w silnikach przez osobne backendy generatora. Nie zakładać, że jeden wygenerowany kod jest natywny dla wszystkich targetów. QFV ma kompilować wspólny UI IR do różnych targetów.
+
+### 10.3 Notes_261126_195711.pdf — Gaea Landscape Synthesis (GLS)
+
+**Wartość:** dokument rozszerza generator assetów do pełnego systemu rekonstrukcji i syntezy krajobrazu oraz otwartych światów.
+
+Zakres funkcjonalny:
+- Rekonstrukcja głębi i przestrzenna separacja planów z obrazu wejściowego.
+- Atmosferyczne rozpraszanie, lokalna mgła, dehaze i kontrola głębi.
+- Model nieba i re-lighting całej sceny, z zachowaniem rozdziału albedo/materiali od oświetlenia.
+- Warstwa wodna z falami, przezroczystością, głębokością, Fresnelem i odbiciami.
+- Semantyczna klasyfikacja roślinności oraz niedestrukcyjne pory roku: liście, szron, śnieg i zachowanie gatunków.
+- Geospatial fusion: dane wysokościowe/DEM, dane mapowe i źródła geograficzne poprzez licencjonowane API.
+- Photogrammetry / point cloud / mesh reconstruction; jakość i pewność rekonstrukcji muszą być jawne.
+- Rekonstrukcja historyczna z osią czasu epok: klasyfikacja i usuwanie współczesnych obiektów, odtwarzanie zabudowy i materiałów z historycznych źródeł.
+- Generowanie megastruktur i środowisk Sci-Fi z regułami parametrycznymi.
+- Open-world partitioning: sektory, klastry streamingu, drogi, rzeki, biomy, kolizje i budżety.
+- Wieloplatformowe wyjście: film/animacja, Unreal/Unity/Godot oraz formaty wymiany scen.
+
+**Warunki bezpieczeństwa i praw:** mapy, Street View, zdjęcia, skany, dane geograficzne i archiwalne podlegają osobnym licencjom, ograniczeniom cache i warunkom użycia. Nie wolno zakładać, że dane widoczne w aplikacji można pobierać, dekompilować lub redystrybuować jako mesh. GLS musi obsługiwać alternatywne, jawnie licencjonowane źródła DEM/ortofoto/point cloud. Wynik rekonstrukcji jest estymacją z confidence map, nie gwarantowaną geometrią centymetrową.
+
+### 10.4 Wtyczki ChatGPT do Gier Android.pdf — federacja narzędzi i AETHER-FORGE
+
+**Wartość:** dokument uzasadnia federację wyspecjalizowanych serwerów i narzędzi zamiast jednego serwera z setkami zawsze widocznych komend.
+
+Do rejestru providerów/adapterów należy dodać kandydatów:
+- Unity CLI / Unity MCP / CoplayDev Unity MCP;
+- Unreal MCP / VibeUE;
+- Blender MCP;
+- Houdini MCP;
+- Autodesk Flow Studio;
+- ElevenLabs;
+- Meshy / Tripo;
+- Android ADB i platformy testów urządzeń;
+- narzędzia QA, urządzenia fizyczne i zdalne środowiska buildów.
+
+Docelowy układ federacyjny:
+1. AETHER-FORGE Gateway — tożsamość, polityki, routing, budżety i audyt.
+2. Engine MCP domain — Unity, Unreal, Godot, GDevelop.
+3. DCC/Asset domain — Blender, Houdini, CAD/photogrammetry i asset providers.
+4. Narrative/Audio/Video domain — dialog, dubbing, SFX, lip-sync i cinematic.
+5. Device/QA domain — ADB, test farms, capture, profiling i automatyzacja.
+6. Knowledge/Verification domain — wyszukiwanie dokumentacji, formalne reguły, licencje i provenance.
+7. Build/Delivery domain — build workers, signing i publikacja.
+
+**Ważne:** nazwy wersji i produktów z raportu (w tym wersje MCP, modele GPT, wersje silników i narzędzi) są kandydatami z dokumentu, nie zatwierdzonymi zależnościami. Wymagają walidacji na oficjalnych źródłach w momencie integracji. MCP pozostaje transportem, a nie architekturą domenową.
+
+### 10.5 Game Builder Studio PRO Android.pdf — mobilny klient produkcyjny
+
+**Wartość:** szczegółowa architektura Android-first, która powinna być traktowana jako docelowy projekt klienta mobilnego, a nie obowiązkowa struktura serwera.
+
+Wymagania:
+- Kotlin + Jetpack Compose i modularny Gradle.
+- Rust core przez UniFFI/cargo-ndk tylko tam, gdzie pomiary uzasadniają kod natywny.
+- lokalna baza SQLite WAL; model pamięci projektu i agentów z rozdzieleniem faktów, hipotez, źródeł i decyzji.
+- lokalny tryb AI dla prostych zadań, routing do usług chmurowych dla ciężkich modeli.
+- trzy profile: Tier 1 lokalne 2D/casual, Tier 2 hybrydowe 3D/Indie-AA, Tier 3 AAA na workerach GPU.
+- Godot jako lokalny runtime, Filament jako lekki podgląd PBR, Unreal Pixel Streaming jako zdalny podgląd ciężkich projektów.
+- osobne moduły workspace: Director/War Room, Narrative, Scene/World, Assets, Voice, Cutscene, Audio/SFX, Code/Logic, QA/Telemetry i Build.
+- kontrakt eksportu OpenUSD/glTF/formatów docelowych.
+- Android lifecycle, Doze, thermal throttling, ograniczenia foreground services, transfer resumable i duże ekrany/DeX.
+- brak sekretów dostawców w APK; klucze i licencje obsługuje backend.
+
+**Korekta:** nie przyjmować bez pomiarów dokładnej liczby modułów, wymienionych wersji AGP/Kotlin/Compose, rozmiarów modeli ani deklaracji VRAM. Wersje i wymagania Google Play są kontrolowane w AEF-025/038 przez aktualne oficjalne źródła.
+
+### 10.6 Architektura Game Builder Studio PRO (1).pdf — pionowy slice narracyjny
+
+Dokument dostarcza referencyjny scenariusz do testowania całego studia: gra narracyjna w stylu interaktywnego dramatu, z wieloma aktami, rozdziałami, postaciami, wariantami wyborów i zakończeniami.
+
+Wymagania włączone:
+- Narrative Bible i Character Bible.
+- duży branching graph, zmienne stanu, wybory jawne i ukryte.
+- manifest performansu sceny łączący dialog, emocje, voice, facial animation i body animation.
+- ARKit blendshape mapping jako jeden z adapterów, a nie wewnętrzny format kanoniczny.
+- wirtualna kamera, shot list, timeline i sekwencer.
+- PBR budget, tekstury, LOD i ograniczenia VRAM.
+- import/eksport do Unreal Sequencer/OpenUSD.
+- kontrola ciągłości postaci, kostiumów, głosu i stylu między scenami.
+
+**Zasada:** przykładowa gra „Człowiek Roku / Cieszyn Noir” jest fixture testowym i demonstratorem, nie twardym wymaganiem, aby każdy projekt był grą noir. Musi istnieć neutralny template bez tej narracji.
+
+### 10.7 Struktura Game Builder Studio PRO.pdf — wiedza produkcyjna i wymagania branżowe
+
+Dokument porządkuje wymagania dotyczące:
+- rozgałęzionej narracji, quest graph i analizy osiągalności;
+- performance capture i spójności czasu audio/wideo/animacji;
+- wirtualnej kamery i montażu;
+- PBR, budżetów assetów, oświetlenia i streamingu;
+- lokalnego tworzenia prostych gier oraz delegowania ciężkich zadań na GPU;
+- adaptacji do Androida i jego ograniczeń sprzętowych.
+
+Wymagania te są rozproszone w AEF-017–025 i stanowią ich kryteria walidacyjne. Nie tworzą drugiej, konkurencyjnej architektury Androida.
+
+### 10.8 Architektura Nowego Silnika AI 2027.pdf — Aetheris Engine
+
+**Wartość:** dostarcza konkretniejszy niż wcześniejsza notatka projekt silnika w Rust: deterministyczny ECS, transakcyjny dziennik zmian, rollback sandbox, RQL do zapytań o scenę, MCP i chat UI.
+
+Wymagania badawcze:
+- Rust workspace i modularne crate'y: core, ECS, scene graph, renderer abstraction, physics, scripting, assets, editor, MCP, agent runtime i chat.
+- deterministyczny ECS i jawna kolejność systemów.
+- canonical scene state hash, stable entity IDs i reproducible simulation.
+- transaction journal: apply/commit/revert, undo/redo, checkpoints i rollback.
+- RQL jako ograniczony, parsowany język zapytań do sceny; bez eval i bez surowych zapytań wykonywanych jako kod.
+- wbudowany MCP JSON-RPC jako adapter; chat UI deleguje do kontrolowanego orchestratora.
+- wgpu jako warstwa abstrakcji renderera, z backendami i capabilities; renderer PBR/RT pozostaje osobnym etapem.
+- 3D Gaussian Splatting i neuronowe tekstury jako osobne eksperymentalne reprezentacje.
+- fizyka rigid-body, collision, navmesh i animacja wymagają osobnych benchmarków i adapterów.
+- integracja z asset pipeline i eksportem do istniejących silników.
+
+**Decyzja architektoniczna:** Aetheris nie zastępuje od razu Unity/Unreal/Godot. To eksperymentalny runtime dla deterministycznych symulacji, IR, agentów i wybranych typów gier. Do produkcji przechodzi wyłącznie moduł, który ma działające testy, wydajność i zgodność z IR. Przewidywania roadmapy UE/Unity 2027 z dokumentu traktujemy jako hipotezy do weryfikacji, nie jako fakty gwarantowane.
+
+### 10.9 Mobilny Silnik No-Code na Androida.pdf — Android Max i Cloud Forge
+
+**Wartość:** rozwija Android Control Plane w kierunku samodzielnego kreatora no-code, ale z wykonaniem ciężkich buildów poza telefonem.
+
+Trzy warstwy:
+1. Native Creator Client — Kotlin/Compose, tryb dotykowy i desktopowy/DeX, edytor grafów, asset inspector, projekt i chat.
+2. Sandbox Preview Runtime — interpreter wspólnego IR, szybkie preview, ograniczone API, brak dowolnego dynamicznego ładowania natywnego kodu.
+3. Dual-Engine Cloud Forge — izolowane workery Unity i Unreal, eksport edytowalnych projektów oraz paczek targetowych zgodnie z licencją.
+
+Dodatkowe wymagania:
+- Bring Your Own License (BYOL) jako domyślny bezpieczniejszy model dla usług kompilujących projekty użytkowników; weryfikacja prawna warunków hostowanego build service przed SaaS.
+- lokalne AI jako optymalizacja kosztu, nie gwarancja bezpłatności całego produktu.
+- chmurowe generowanie assetów z wyceną przed uruchomieniem.
+- optymalizacja termiczna, pamięci i rozmiaru aplikacji.
+- opcjonalna monetyzacja platformy: freemium, Pro unlock, kredyty AI i partnerstwa — wymaga analizy ekonomiki i polityk sklepu.
+- multiplayer, backend gry, lobby, synchronizacja, matchmaking i LiveOps jako osobne moduły.
+- fazowanie: Android + IR → eksport Unity → AI/community → Unreal Cloud Forge + multiplayer.
+
+**Zastrzeżenie:** wszystkie twierdzenia o zmianach EULA, progach opłat, terminach API i politykach sklepów muszą przejść osobny legal/compliance check. Roadmapa nie uznaje ich za zatwierdzone warunki biznesowe.
+
+### 10.10 MakingGames.pdf — Al Sweigart, Making Games with Python & Pygame
+
+Książka jest materiałem edukacyjnym, a nie architekturą silnika AAA. Obejmuje:
+- podstawy Pygame, pętlę gry, event loop, stany gry, rendering, FPS i animację;
+- Surface, Rect, kolory, sprite/image blitting, tekst i dźwięk;
+- struktury danych plansz, mapowanie współrzędnych, obsługę myszy/klawiatury;
+- logikę gier Memory, Slide Puzzle, Simulate i kolejne przykłady;
+- sanity checks, asercje, stałe, czytelność, modularne funkcje i rozdzielenie danych od rysowania.
+
+**Zastosowanie:** AEF-039 — Python 2D Learning & Prototype Adapter. Pygame może służyć do nauki, szybkich prototypów 2D, testowania mechanik i fixture'ów dla logiki domenowej. Nie jest podstawą AAA runtime ani zamiennikiem Unity/Unreal/Godot.
+
+**Licencja:** materiał deklaruje Creative Commons BY-NC-SA 3.0 US. Nie wolno kopiować ani adaptować kodu/treści książki do komercyjnego produktu bez uzyskania odrębnych praw. Możemy implementować niezależnie ogólne idee i własne przykłady, zachowując zgodność licencyjną; jeśli wykorzystamy fragmenty lub adaptacje, wymagane są atrybucja, niekomercyjność i ShareAlike.
+
+---
+
+## 11. Nowe punkty realizacji dodane po tej partii materiałów
+
+Punkty poniżej rozszerzają AEF-001–028. Ich implementacja nadal podlega zasadzie jednego aktywnego zadania. Nie oznaczają rozpoczęcia prac równoległych.
+
+### AEF-029 — Cognitive Agent Grid & NeuroBus
+1. Wersjonowane kontrakty agentów: role, capabilities, input/output schemas, budget, deadline, retry policy i wymagane approval.
+2. Master Intent Graph jako plan nadrzędny projektu, powiązany z Project IR i GDD.
+3. Event bus z topic ACL, correlation ID, idempotency key, trace ID i dead-letter queue.
+4. Core Director: dekompozycja briefu, przydział zadań, priorytety i rozwiązywanie konfliktów.
+5. Role agentów: Narrative, Systems, Art, World, Audio/Voice, Cinematic, Automation, QA i Compliance.
+6. Budżet kosztów i zasobów per job, agent i projekt; zatrzymanie po osiągnięciu limitu.
+7. Human approval dla zmian krytycznych, konfliktów designu, płatnych operacji i publikacji.
+8. Replay deterministyczny zdarzeń oraz symulator opóźnień, duplikacji, reorder i utraty wiadomości.
+
+Zaliczenie: testy kontraktów, retry, duplikatów, poison messages, restartu, konfliktu agentów, budżetu i audytu.
+
+### AEF-030 — Narrative Intelligence & Emotional QA
+1. Narrative Bible, Character Bible, world canon i reguły ciągłości.
+2. Branching/choice graph, dialogi, quest trees i ukryte zmienne wyborów.
+3. Analiza osiągalności zakończeń, soft-locków, ślepych uliczek i sprzeczności.
+4. Emotion/intent tags dla dialogu, głosu, mimiki i animacji.
+5. Spójność zachowania NPC i motywacji z regułami świata.
+6. Automatyczny raport różnic pomiędzy wersjami scenariusza.
+7. Symulator przejść fabularnych z seedem i replayem.
+
+Zaliczenie: pełne pokrycie ścieżek, brak nieosiągalnych wymaganych zakończeń, raport wykrytych sprzeczności oraz testy migracji grafu.
+
+### AEF-031 — QFV Semantic UI Studio
+1. QFV Object Graph z semantycznymi komponentami, rolami i stanami.
+2. Canvas wektorowy zsynchronizowany z semantic graph i generatorem kodu.
+3. Flex/Grid layout, constraints, breakpoints, responsive reflow i typografia.
+4. Komponenty interaktywne z kontraktami event/state/data.
+5. Generator UI IR → Compose, React/TypeScript i engine UI adapters.
+6. Preview interakcji, accessibility tree, focus order i keyboard navigation.
+7. Diff design-to-code, testy snapshot i visual regression.
+8. Import/export tokenów design systemu i bibliotek komponentów.
+
+Zaliczenie: deterministyczny layout dla viewportów testowych, testy dostępności, round-trip graph↔code tam gdzie wspierany i brak utraty semantyki.
+
+### AEF-032 — GLS Landscape & World Synthesis
+1. Moduł depth estimation i confidence map dla zdjęć wejściowych.
+2. Separacja warstw przestrzennych i rekonstrukcja terenu.
+3. Atmospheric scattering, volumetric fog i lokalne strefy atmosferyczne.
+4. Sky model, relighting i rozdział danych materiału od oświetlenia.
+5. Water surface: wave model, depth, transparency, Fresnel i reflection pipeline.
+6. Botanical semantic classifier oraz sezonowe transformacje niedestrukcyjne.
+7. Import DEM/geospatial/point-cloud z kontrolą licencji i źródeł.
+8. Historical reconstruction: temporal layers, klasyfikacja obiektów i provenance historycznych danych.
+9. Sci-Fi megastructure generator z parametrycznymi regułami.
+10. Open-world partitioning, HLOD/LOD, streaming clusters, biomes, roads, rivers i collision budgets.
+11. Eksport do Unity/Unreal/Godot/OpenUSD oraz osobne wyjścia filmowe.
+
+Zaliczenie: porównanie z ground truth, confidence/error maps, testy georeferencji, budżetów, streamingu, licencji i odtwarzalności seed.
+
+### AEF-033 — Aetheris Deterministic Engine Research
+1. Rust workspace z crate'ami: core, ecs, scene, renderer-api, physics-api, scripting, assets, editor, mcp, agent-runtime i chat.
+2. Deterministyczny ECS i jawna kolejność systemów.
+3. Stable entity IDs, canonical scene hash i replay.
+4. Transaction journal: begin/apply/commit/revert, checkpoints, undo/redo.
+5. RQL parser i typed query AST; zakaz eval, raw shell i arbitrary code execution.
+6. Renderer abstraction na wgpu; PBR, ray tracing i 3DGS jako osobne capability modules.
+7. Physics abstraction z symulowanym backendem i benchmarkiem realnych backendów.
+8. Wbudowany chat i MCP jako interfejsy do runtime, nie uprzywilejowany kanał.
+9. Eksport IR i integracja z istniejącymi engine adapters.
+10. Gate produkcyjny: moduł musi pokazać przewagę w benchmarkach i przejść testy zgodności.
+
+Zaliczenie: replay deterministyczny, rollback bez utraty stanu, fuzzing RQL, testy transakcji i benchmarki względem baseline. Cały silnik pozostaje R&D, dopóki krytyczne moduły nie osiągną poziomu produkcyjnego.
+
+### AEF-034 — Android Max Native Creator
+1. Natywna aplikacja Kotlin/Compose z układem touch-first i trybem desktop/DeX.
+2. Project dashboard, Director/War Room, graph editor, scene/asset inspector i approvals.
+3. Lokalny SQLite WAL i wersjonowana synchronizacja offline-first.
+4. On-device inference przez adapter capability, z automatycznym fallbackiem do providera.
+5. Local preview runtime oparty na ograniczonym IR interpreterze.
+6. Godot embedding i Filament preview jako osobne moduły opcjonalne.
+7. Thermal/memory manager, lifecycle, Doze i bezpieczne transfery resumable.
+8. Lokalna biblioteka projektów i selective asset cache, bez pełnego klonowania wielkich repozytoriów.
+9. API keys i tokens wyłącznie po stronie serwera.
+10. Moduły Gradle tylko tam, gdzie istnieje niezależna granica domenowa.
+
+Zaliczenie: testy urządzeń referencyjnych, offline/online, memory/thermal pressure, UI lifecycle, 16 KB native libs i odzyskiwania transferu.
+
+### AEF-035 — Dual-Engine Cloud Forge
+1. Niezależny od silnika Build Job Contract i Build Manifest.
+2. Unity build workers i Unreal build workers jako osobne obrazy/adaptery.
+3. BYOL/license binding per tenant/project/job, audyt użycia licencji i odrzucanie nieautoryzowanych jobów.
+4. Izolowane kontenery/VM z limitami CPU/RAM/GPU, storage, network egress i czasu.
+5. Eksport edytowalnego projektu źródłowego oraz target build artifacts.
+6. Artefakt provenance: engine/version, SDK, pluginy, build flags, source revision i hashes.
+7. Build cache, retry idempotentne, kolejka, cancellation i cleanup.
+8. Testy install/smoke na emulatorach i urządzeniach.
+9. Kosztorys przed uruchomieniem i automatyczne limity kosztów.
+10. Legal/compliance gate dla hosted build service i każdej wersji EULA.
+
+Zaliczenie: build reprodukowalny, poprawne odseparowanie tenantów/licencji, testy awarii workerów i brak wycieku sekretów.
+
+### AEF-036 — Multiplayer, Backend Game Services & LiveOps
+1. Kontrakty backendu gry: identity, lobby, matchmaking, sessions, presence i party.
+2. Autorytatywny game server dla ekonomii, inventory, RNG i stanu krytycznego.
+3. Synchronizacja stanu, reconnect, prediction/reconciliation i lag compensation.
+4. Chat/voice moderation, report/block i privacy controls.
+5. LiveOps config, event calendar, remote tuning i feature flags.
+6. Analytics events, consent, retention, export i usuwanie danych zgodnie z polityką.
+7. Monetization adapters: IAP, ads, rewarded, subscriptions, virtual currency i receipts validation.
+8. Anti-cheat i abuse detection przez serwerowe reguły, nie przez zaufanie klientowi.
+9. Symulatory sieci: latency, jitter, packet loss, disconnect, duplicate messages.
+10. Sandbox billing i staging economy; zakaz prawdziwych transakcji w testach.
+
+Zaliczenie: testy load/soak, reconnect, exploit scenarios, idempotent purchase processing i spójność autorytatywnego stanu.
+
+### AEF-037 — Python/Pygame Learning & 2D Prototype Adapter
+1. Niezależny adapter do uruchamiania edukacyjnych i małych prototypów 2D w Python/Pygame.
+2. Biblioteka przykładów własnego autorstwa: game loop, event handling, scenes/states, sprites, collision, input, sound i score.
+3. Konwersja wybranych przykładów do wspólnego Game IR tam, gdzie mapowanie jest jednoznaczne.
+4. Import projektów Pygame z manifestem zależności i sandboxem wykonania.
+5. Testy deterministyczne mechanik i replay inputów.
+6. Ograniczenia: bez deklarowania tego adaptera jako eksportera AAA; bez kopiowania kodu z książki do komercyjnego produktu.
+7. Katalog tutoriali z poziomami trudności i ćwiczeniami.
+
+Zaliczenie: przykładowe gry 2D, testy wejścia/kolizji/stanu, reproducible replay i audyt licencji wszystkich przykładów.
+
+### AEF-038 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
+1. Dopiero po ukończeniu modułów produkcyjnych: kompilacja targetów Android, PC, Web i targetów obsługiwanych przez dany engine.
+2. APK/AAB jako ostatni pakiet użytkowy, zgodnie z priorytetem kolejności.
+3. Store compliance, testy instalacji/aktualizacji/rollbacku, SBOM/AIBOM i licencje.
+4. Audyt bibliotek natywnych, architektur CPU i 16 KB ELF tam, gdzie ma zastosowanie.
+5. Podpisywanie przez zewnętrzny secure signing, bez sekretów w repozytorium i logach.
+6. Staged rollout, canary, health gates i rollback wydania.
+7. Archiwizacja artefaktu, manifestu, hashy, źródeł i raportów testów.
+
+Kryteria zaliczenia:
+- buildy reprodukowalne i podpisane;
+- test instalacji, aktualizacji, odinstalowania i odtworzenia;
+- zgodność sklepu i licencji potwierdzona dla faktycznie wybranych SDK;
+- rollback sprawdzony na artefakcie testowym.
+
+---
+
+## 12. Nowe moduły logiczne wynikające z materiałów
+
+Nie tworzyć ich wszystkich od razu. Są to granice docelowe, które mają zostać wdrażane tylko wtedy, gdy aktywny etap ich wymaga.
+
+- `Agents/CognitiveGrid` — Core Director, role agents, MIG, agent policies.
+- `Core/NeuroBus` — event schemas, routing, replay, DLQ, ACL.
+- `Studio/QFV` — semantic UI graph, canvas, layout engine, code generators.
+- `Pipelines/GLS` — depth, terrain, atmosphere, water, vegetation, geospatial ingestion.
+- `Research/Aetheris` — deterministic ECS, RQL, transaction journal, renderer/physics APIs.
+- `Clients/AndroidCreator` — native studio client, offline database, local preview.
+- `Workers/CloudForge` — Unity/Unreal worker pools and build manifests.
+- `Services/Multiplayer` — identity, lobby, sessions, authoritative game state, LiveOps.
+- `Adapters/Pygame` — educational and lightweight 2D prototypes.
+- `Compliance/AssetRights` — license verification, AIBOM, source provenance and export gates.
+
+---
+
+## 13. Zaktualizowana kolejność i reguły realizacji
+
+1. AEF-002 pozostaje jedynym aktywnym etapem. Nie rozpoczynać AEF-003 ani nowych punktów przed jego ukończeniem.
+2. AEF-029–037 są rozszerzeniami planu, a nie poleceniem do implementacji równoległej.
+3. AEF-033 Aetheris pozostaje torem badawczym i nie może blokować dostarczania funkcji przez Unity/Unreal/Godot.
+4. AEF-032 GLS wymaga osobnego audytu praw do źródeł geograficznych, map, zdjęć i skanów.
+5. AEF-035 Cloud Forge wymaga legal gate licencji Unity/Unreal i BYOL przed udostępnieniem hosted builds.
+6. AEF-037 Pygame ma status edukacyjny/prototypowy; książka źródłowa jest BY-NC-SA 3.0 US i nie daje automatycznej zgody na komercyjne wykorzystanie jej kodu.
+7. AEF-038 jest jedynym końcowym etapem publikacji aplikacji i paczek gry.
+8. Wszystkie nowe pliki, dokumenty, repozytoria i materiały rozmów będą dopisywane do rejestru źródeł oraz mapowane do istniejących punktów, zanim zostanie dodany kolejny etap.
+
