@@ -27,7 +27,15 @@ def _walk(root: Path):
     count = 0
     for current, dirs, names in os.walk(root, topdown=True, followlinks=False):
         base = Path(current)
-        dirs[:] = sorted(n for n in dirs if not (base/n).is_symlink())
+        safe_dirs = []
+        for name in sorted(dirs):
+            candidate = base / name
+            if candidate.is_symlink():
+                if not _within(root, candidate.resolve(strict=False)):
+                    raise ValueError(f"Symlink katalogu poza projektem: {candidate.relative_to(root).as_posix()}")
+                continue
+            safe_dirs.append(name)
+        dirs[:] = safe_dirs
         for name in sorted(names):
             path = base/name
             if path.is_symlink():
@@ -106,7 +114,7 @@ def plan_unity_changes(root_value: Any, operations: Any) -> dict[str, Any]:
     """Validate an Assets-only change proposal; never execute it."""
     if not isinstance(operations,list) or not operations: return {"valid":False,"status":"Error","errors":["operations musi być niepustą tablicą."],"plan":[],"executed":False}
     inventory=inspect_unity_project(root_value)
-    if "project" not in inventory: return {"valid":False,"status":"Error","errors":["Projekt Unity jest nieprawidłowy lub niekompletny."],"plan":[],"executed":False}
+    if "project" not in inventory or not inventory.get("valid"): return {"valid":False,"status":"Error","errors":["Projekt Unity jest nieprawidłowy, niekompletny lub ma konflikty GUID."],"plan":[],"executed":False}
     known={x["path"] for x in inventory["assets"]}; plan=[]; errors=[]
     for i,item in enumerate(operations):
         if not isinstance(item,dict) or set(item)-{"action","path","content_sha256"}:
