@@ -1,0 +1,307 @@
+"""Pure domain validators. No filesystem, network, engine, or model side effects."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import re
+from collections import deque
+from typing import Any
+
+
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_ALLOWED_NODE_KINDS = {"start", "scene", "ending"}
+_ALLOWED_NORMAL_CONVENTIONS = {"opengl", "directx"}
+
+
+def _is_number(value: Any) -> bool:
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(float(value))
+    except (OverflowError, ValueError):
+        return False
+
+
+def _positive_number(data: dict[str, Any], key: str, errors: list[str], *, allow_zero: bool = False) -> float | None:
+    value = data.get(key)
+    valid = _is_number(value) and (float(value) >= 0 if allow_zero else float(value) > 0)
+    if not valid:
+        comparator = "nieujemną" if allow_zero else "dodatnią"
+        errors.append(f"{key} musi być liczbą {comparator} i skończoną.")
+        return None
+    return float(value)
+
+
+def validate_narrative_graph(payload: Any) -> dict[str, Any]:
+    """Validate graph integrity and structural reachability (not SMT condition solving)."""
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(payload, dict):
+        return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "warnings": [], "stats": {}}
+
+    raw_nodes = payload.get("nodes")
+    raw_edges = payload.get("edges", [])
+    if not isinstance(raw_nodes, list) or not raw_nodes:
+        return {"valid": False, "errors": ["nodes musi być niepustą tablicą."], "warnings": [], "stats": {}}
+    if not isinstance(raw_edges, list):
+        return {"valid": False, "errors": ["edges musi być tablicą."], "warnings": [], "stats": {}}
+
+    nodes: dict[str, str] = {}
+    for index, node in enumerate(raw_nodes):
+        if not isinstance(node, dict):
+            errors.append(f"nodes[{index}] musi być obiektem.")
+            continue
+        node_id = node.get("id")
+        kind = node.get("kind", "scene")
+        if not isinstance(node_id, str) or not node_id.strip():
+            errors.append(f"nodes[{index}].id musi być niepustym tekstem.")
+            continue
+        node_id = node_id.strip()
+        if node_id in nodes:
+            errors.append(f"Zduplikowany identyfikator węzła: {node_id}.")
+            continue
+        if not isinstance(kind, str) or kind not in _ALLOWED_NODE_KINDS:
+            errors.append(f"Węzeł {node_id} ma nieobsługiwany kind: {kind!r}.")
+            continue
+        nodes[node_id] = kind
+
+    adjacency: dict[str, set[str]] = {node_id: set() for node_id in nodes}
+    for index, edge in enumerate(raw_edges):
+        if not isinstance(edge, dict):
+            errors.append(f"edges[{index}] musi być obiektem.")
+            continue
+        source = edge.get("source")
+        target = edge.get("target")
+        if not isinstance(source, str) or source not in nodes:
+            errors.append(f"edges[{index}].source wskazuje nieznany węzeł.")
+            continue
+        if not isinstance(target, str) or target not in nodes:
+            errors.append(f"edges[{index}].target wskazuje nieznany węzeł.")
+            continue
+        adjacency[source].add(target)
+
+    explicit_start = payload.get("start_node")
+    start_nodes = [node_id for node_id, kind in nodes.items() if kind == "start"]
+    if explicit_start is not None:
+        if not isinstance(explicit_start, str) or explicit_start not in nodes:
+            errors.append("start_node wskazuje nieznany węzeł.")
+            start_id = None
+        else:
+            start_id = explicit_start
+            if nodes[start_id] != "start":
+                errors.append("start_node musi wskazywać węzeł kind=start.")
+    elif len(start_nodes) == 1:
+        start_id = start_nodes[0]
+    else:
+        start_id = None
+        errors.append("Graf musi mieć dokładnie jeden węzeł kind=start lub poprawne start_node.")
+
+    reachable: set[str] = set()
+    if start_id is not None and start_id in adjacency:
+        pending = deque([start_id])
+        while pending:
+            current = pending.popleft()
+            if current in reachable:
+                continue
+            reachable.add(current)
+            pending.extend(adjacency[current] - reachable)
+
+    unreachable = sorted(set(nodes) - reachable)
+    if unreachable:
+        errors.append("Nieosiągalne węzły: " + ", ".join(unreachable) + ".")
+
+    reachable_endings = sorted(node_id for node_id in reachable if nodes[node_id] == "ending")
+    if not reachable_endings:
+        errors.append("Graf nie zawiera osiągalnego zakończenia.")
+
+    dead_ends = sorted(
+        node_id for node_id in reachable
+        if nodes[node_id] != "ending" and not adjacency[node_id]
+    )
+    if dead_ends:
+        errors.append("Martwe zaułki (węzły bez wyjścia i bez kind=ending): " + ", ".join(dead_ends) + ".")
+
+    if not errors:
+        warnings.append("Warunki krawędzi są traktowane jako nieinterpretowane metadane; walidacja SMT/Z3 nie jest częścią tego rdzenia.")
+
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "warnings": warnings,
+        "stats": {
+            "node_count": len(nodes),
+            "edge_count": sum(len(targets) for targets in adjacency.values()),
+            "reachable_count": len(reachable),
+            "ending_count": len(reachable_endings),
+            "reachable_endings": reachable_endings,
+        },
+    }
+
+
+def validate_world_sector(payload: Any) -> dict[str, Any]:
+    errors: list[str] = []
+    if not isinstance(payload, dict):
+        return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "metrics": {}}
+
+    sector_id = payload.get("sector_id")
+    if not isinstance(sector_id, str) or not sector_id.strip():
+        errors.append("sector_id musi być niepustym tekstem.")
+
+    numeric_keys = ("texture_budget_mb", "texture_usage_mb", "geometry_budget_mb", "geometry_usage_mb")
+    values = {key: _positive_number(payload, key, errors, allow_zero=key.endswith("usage_mb")) for key in numeric_keys}
+    for budget_key, usage_key in (("texture_budget_mb", "texture_usage_mb"), ("geometry_budget_mb", "geometry_usage_mb")):
+        budget, usage = values[budget_key], values[usage_key]
+        if budget is not None and usage is not None and usage > budget:
+            errors.append(f"{usage_key} przekracza {budget_key}.")
+
+    npc_count = payload.get("active_npc_count")
+    npc_limit = payload.get("max_active_npc_count")
+    for key, value in (("active_npc_count", npc_count), ("max_active_npc_count", npc_limit)):
+        if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+            errors.append(f"{key} musi być nieujemną liczbą całkowitą.")
+    if isinstance(npc_count, int) and not isinstance(npc_count, bool) and isinstance(npc_limit, int) and not isinstance(npc_limit, bool) and npc_count > npc_limit:
+        errors.append("active_npc_count przekracza max_active_npc_count.")
+
+    seed = payload.get("deterministic_seed")
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        errors.append("deterministic_seed musi być liczbą całkowitą.")
+
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "metrics": {
+            "texture_utilization_percent": round(values["texture_usage_mb"] / values["texture_budget_mb"] * 100, 2)
+            if values["texture_usage_mb"] is not None and values["texture_budget_mb"] not in (None, 0) else None,
+            "geometry_utilization_percent": round(values["geometry_usage_mb"] / values["geometry_budget_mb"] * 100, 2)
+            if values["geometry_usage_mb"] is not None and values["geometry_budget_mb"] not in (None, 0) else None,
+            "active_npc_count": npc_count if isinstance(npc_count, int) and not isinstance(npc_count, bool) else None,
+        },
+    }
+
+
+def validate_android_profile(payload: Any) -> dict[str, Any]:
+    errors: list[str] = []
+    if not isinstance(payload, dict):
+        return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "frame_budget_ms": None}
+
+    profile_id = payload.get("profile_id")
+    if not isinstance(profile_id, str) or not profile_id.strip():
+        errors.append("profile_id musi być niepustym tekstem.")
+
+    target_fps = payload.get("target_fps")
+    if not isinstance(target_fps, int) or isinstance(target_fps, bool) or target_fps not in (30, 60, 90, 120):
+        errors.append("target_fps musi należeć do zbioru 30, 60, 90, 120.")
+        frame_budget = None
+    else:
+        frame_budget = 1000.0 / target_fps
+
+    cpu_ms = _positive_number(payload, "cpu_frame_ms", errors, allow_zero=True)
+    gpu_ms = _positive_number(payload, "gpu_frame_ms", errors, allow_zero=True)
+    ram_mb = _positive_number(payload, "ram_budget_mb", errors)
+    texture_mb = _positive_number(payload, "texture_budget_mb", errors, allow_zero=True)
+    thermal_headroom = payload.get("thermal_headroom_percent")
+    if not _is_number(thermal_headroom) or not 0 <= float(thermal_headroom) <= 100:
+        errors.append("thermal_headroom_percent musi należeć do przedziału 0–100.")
+
+    if frame_budget is not None:
+        if cpu_ms is not None and cpu_ms > frame_budget:
+            errors.append("cpu_frame_ms przekracza budżet klatki dla target_fps.")
+        if gpu_ms is not None and gpu_ms > frame_budget:
+            errors.append("gpu_frame_ms przekracza budżet klatki dla target_fps.")
+    if ram_mb is not None and texture_mb is not None and texture_mb > ram_mb:
+        errors.append("texture_budget_mb nie może przekraczać ram_budget_mb.")
+
+    return {"valid": not errors, "errors": errors, "frame_budget_ms": round(frame_budget, 3) if frame_budget is not None else None}
+
+
+def preflight_asset(payload: Any) -> dict[str, Any]:
+    errors: list[str] = []
+    warnings: list[str] = []
+    if not isinstance(payload, dict):
+        return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "warnings": []}
+
+    for key in ("asset_id", "target_engine", "license", "normal_map_convention", "target_normal_map_convention"):
+        value = payload.get(key)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{key} musi być niepustym tekstem.")
+
+    triangles = payload.get("triangle_count")
+    maximum = payload.get("max_triangles")
+    for key, value in (("triangle_count", triangles), ("max_triangles", maximum)):
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            errors.append(f"{key} musi być dodatnią liczbą całkowitą.")
+    if isinstance(triangles, int) and not isinstance(triangles, bool) and isinstance(maximum, int) and not isinstance(maximum, bool) and triangles > maximum:
+        errors.append("triangle_count przekracza max_triangles.")
+
+    for key in ("texture_width", "texture_height", "lod_count"):
+        value = payload.get(key)
+        if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+            errors.append(f"{key} musi być dodatnią liczbą całkowitą.")
+
+    scale = _positive_number(payload, "scale_m", errors)
+    if scale is not None and scale > 10000:
+        errors.append("scale_m przekracza bezpieczny zakres 10 000 m.")
+
+    source_normal = payload.get("normal_map_convention")
+    target_normal = payload.get("target_normal_map_convention")
+    source_normal_valid = isinstance(source_normal, str) and source_normal in _ALLOWED_NORMAL_CONVENTIONS
+    target_normal_valid = isinstance(target_normal, str) and target_normal in _ALLOWED_NORMAL_CONVENTIONS
+    if not source_normal_valid:
+        errors.append("normal_map_convention musi mieć wartość opengl albo directx.")
+    if not target_normal_valid:
+        errors.append("target_normal_map_convention musi mieć wartość opengl albo directx.")
+    if source_normal_valid and target_normal_valid and source_normal != target_normal:
+        if payload.get("normal_map_converted") is True:
+            warnings.append("Konwersja normal map została oznaczona jako wykonana; zweryfikuj obraz wynikowy testem materiału.")
+        else:
+            errors.append("Konwencja normal map niezgodna z celem; wymagana jawna konwersja.")
+
+    if payload.get("hero_asset") is True:
+        if payload.get("human_reviewed") is not True:
+            errors.append("Asset pierwszoplanowy wymaga human_reviewed=true.")
+        if payload.get("rig_validated") is not True:
+            errors.append("Asset pierwszoplanowy wymaga rig_validated=true.")
+
+    if not errors and triangles is not None and maximum is not None and triangles > maximum * 0.9:
+        warnings.append("Asset wykorzystuje ponad 90% limitu trójkątów.")
+
+    return {"valid": not errors, "errors": errors, "warnings": warnings}
+
+
+def build_provenance_entry(payload: Any) -> dict[str, Any]:
+    """Build a canonical provenance record without writing to disk or claiming authorship."""
+    if not isinstance(payload, dict):
+        return {"valid": False, "errors": ["Wejście musi być obiektem JSON."]}
+
+    errors: list[str] = []
+    required_text = ("asset_id", "source", "license", "author")
+    for key in required_text:
+        value = payload.get(key)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"{key} musi być niepustym tekstem.")
+
+    content_sha256 = payload.get("content_sha256")
+    if not isinstance(content_sha256, str) or not _SHA256_RE.fullmatch(content_sha256):
+        errors.append("content_sha256 musi być 64-znakowym SHA-256 w zapisie hex.")
+
+    if errors:
+        return {"valid": False, "errors": errors}
+
+    entry = {
+        "asset_id": payload["asset_id"].strip(),
+        "source": payload["source"].strip(),
+        "license": payload["license"].strip(),
+        "author": payload["author"].strip(),
+        "content_sha256": content_sha256,
+        "tool": str(payload.get("tool", "manual")),
+        "prompt": str(payload.get("prompt", "")),
+        "human_modifications": payload.get("human_modifications", []),
+    }
+    if not isinstance(entry["human_modifications"], list):
+        return {"valid": False, "errors": ["human_modifications musi być tablicą."]}
+
+    canonical = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return {"valid": True, "entry": entry, "entry_sha256": digest}
