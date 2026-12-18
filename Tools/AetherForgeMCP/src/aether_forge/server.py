@@ -8,6 +8,7 @@ import sys
 from typing import Any, TextIO
 
 from . import __version__
+from .unity_adapter import inspect_unity_project, plan_unity_changes
 from .domain import (
     build_provenance_entry,
     preflight_asset,
@@ -20,6 +21,24 @@ PROTOCOL_VERSION = "2025-11-25"
 MAX_MESSAGE_BYTES = 1_048_576
 
 TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "unity_inspect_project",
+        "title": "Inspect Unity project",
+        "description": "Read-only deterministic Unity inventory with hashes, GUID conflicts and missing references. No execution or writes.",
+        "inputSchema": {"type": "object", "required": ["root"], "properties": {"root": {"type": "string"}}, "additionalProperties": False},
+    },
+    {
+        "name": "unity_plan_changes",
+        "title": "Plan Unity changes (dry-run)",
+        "description": "Validates an Assets-only change proposal. Never writes, deletes, imports or executes.",
+        "inputSchema": {"type": "object", "required": ["root", "operations"], "properties": {
+            "root": {"type": "string"},
+            "operations": {"type": "array", "items": {"type": "object", "required": ["action", "path"], "properties": {
+                "action": {"type": "string", "enum": ["create_asset", "replace_asset", "remove_asset"]},
+                "path": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+            }, "additionalProperties": False}}
+        }, "additionalProperties": False},
+    },
     {
         "name": "narrative_validate_graph",
         "title": "Validate narrative graph",
@@ -70,6 +89,8 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 _TOOL_FUNCTIONS = {
+    "unity_inspect_project": lambda args: inspect_unity_project(args["root"]),
+    "unity_plan_changes": lambda args: plan_unity_changes(args["root"], args["operations"]),
     "narrative_validate_graph": validate_narrative_graph,
     "world_validate_sector": validate_world_sector,
     "android_validate_profile": validate_android_profile,
