@@ -1,0 +1,218 @@
+"""Small MCP stdio server with a deliberately narrow, allow-listed tool surface."""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from typing import Any, TextIO
+
+from . import __version__
+from .domain import (
+    build_provenance_entry,
+    preflight_asset,
+    validate_android_profile,
+    validate_narrative_graph,
+    validate_world_sector,
+)
+
+PROTOCOL_VERSION = "2025-11-25"
+MAX_MESSAGE_BYTES = 1_048_576
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "narrative_validate_graph",
+        "title": "Validate narrative graph",
+        "description": "Checks node/edge references, single start, reachability, endings and structural dead ends. Does not claim SMT/Z3 condition solving.",
+        "inputSchema": {
+            "type": "object",
+            "required": ["nodes"],
+            "properties": {
+                "start_node": {"type": "string"},
+                "nodes": {"type": "array", "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": True}},
+                "edges": {"type": "array", "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string"}, "target": {"type": "string"}}, "additionalProperties": True}},
+            },
+            "additionalProperties": False,
+        },
+    },
+    {
+        "name": "world_validate_sector",
+        "title": "Validate open-world sector budget",
+        "description": "Checks texture, geometry, NPC and deterministic-seed budgets for one world sector.",
+        "inputSchema": {"type": "object", "required": ["sector_id", "texture_budget_mb", "texture_usage_mb", "geometry_budget_mb", "geometry_usage_mb", "active_npc_count", "max_active_npc_count", "deterministic_seed"], "properties": {
+            "sector_id": {"type": "string"}, "texture_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "texture_usage_mb": {"type": "number", "minimum": 0}, "geometry_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "geometry_usage_mb": {"type": "number", "minimum": 0}, "active_npc_count": {"type": "integer", "minimum": 0}, "max_active_npc_count": {"type": "integer", "minimum": 0}, "deterministic_seed": {"type": "integer"}
+        }, "additionalProperties": False},
+    },
+    {
+        "name": "android_validate_profile",
+        "title": "Validate Android performance profile",
+        "description": "Checks frame-time, RAM, texture and thermal-headroom design budgets for an Android tier.",
+        "inputSchema": {"type": "object", "required": ["profile_id", "target_fps", "cpu_frame_ms", "gpu_frame_ms", "ram_budget_mb", "texture_budget_mb", "thermal_headroom_percent"], "properties": {
+            "profile_id": {"type": "string"}, "target_fps": {"type": "integer", "enum": [30, 60, 90, 120]}, "cpu_frame_ms": {"type": "number", "minimum": 0}, "gpu_frame_ms": {"type": "number", "minimum": 0}, "ram_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "texture_budget_mb": {"type": "number", "minimum": 0}, "thermal_headroom_percent": {"type": "number", "minimum": 0, "maximum": 100}
+        }, "additionalProperties": False},
+    },
+    {
+        "name": "asset_preflight",
+        "title": "Validate game asset",
+        "description": "Checks mesh/texture budgets, normal-map convention, license metadata and first-party hero-asset review gates.",
+        "inputSchema": {"type": "object", "required": ["asset_id", "target_engine", "license", "triangle_count", "max_triangles", "texture_width", "texture_height", "scale_m", "lod_count", "normal_map_convention", "target_normal_map_convention"], "properties": {
+            "asset_id": {"type": "string"}, "target_engine": {"type": "string"}, "license": {"type": "string"}, "triangle_count": {"type": "integer", "minimum": 1}, "max_triangles": {"type": "integer", "minimum": 1}, "texture_width": {"type": "integer", "minimum": 1}, "texture_height": {"type": "integer", "minimum": 1}, "scale_m": {"type": "number", "exclusiveMinimum": 0}, "lod_count": {"type": "integer", "minimum": 1}, "normal_map_convention": {"type": "string", "enum": ["opengl", "directx"]}, "target_normal_map_convention": {"type": "string", "enum": ["opengl", "directx"]}, "normal_map_converted": {"type": "boolean"}, "hero_asset": {"type": "boolean"}, "human_reviewed": {"type": "boolean"}, "rig_validated": {"type": "boolean"}
+        }, "additionalProperties": False},
+    },
+    {
+        "name": "provenance_build_entry",
+        "title": "Build asset provenance record",
+        "description": "Creates a canonical SHA-256-hashed provenance record in memory. It does not write files or certify legal ownership.",
+        "inputSchema": {"type": "object", "required": ["asset_id", "source", "license", "author", "content_sha256"], "properties": {
+            "asset_id": {"type": "string"}, "source": {"type": "string"}, "license": {"type": "string"}, "author": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "tool": {"type": "string"}, "prompt": {"type": "string"}, "human_modifications": {"type": "array", "items": {"type": "string"}}
+        }, "additionalProperties": False},
+    },
+]
+
+_TOOL_FUNCTIONS = {
+    "narrative_validate_graph": validate_narrative_graph,
+    "world_validate_sector": validate_world_sector,
+    "android_validate_profile": validate_android_profile,
+    "asset_preflight": preflight_asset,
+    "provenance_build_entry": build_provenance_entry,
+}
+
+
+def _rpc_result(request_id: Any, result: Any) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": request_id, "result": result}
+
+
+def _rpc_error(request_id: Any, code: int, message: str) -> dict[str, Any]:
+    return {"jsonrpc": "2.0", "id": request_id, "error": {"code": code, "message": message}}
+
+
+def _validate_schema(value: Any, schema: dict[str, Any], path: str = "arguments") -> list[str]:
+    """Validate the JSON Schema subset used by this server's tool contracts."""
+    errors: list[str] = []
+    expected_type = schema.get("type")
+    type_valid = True
+    if expected_type == "object":
+        type_valid = isinstance(value, dict)
+    elif expected_type == "array":
+        type_valid = isinstance(value, list)
+    elif expected_type == "string":
+        type_valid = isinstance(value, str)
+    elif expected_type == "integer":
+        type_valid = isinstance(value, int) and not isinstance(value, bool)
+    elif expected_type == "number":
+        type_valid = isinstance(value, (int, float)) and not isinstance(value, bool)
+    elif expected_type == "boolean":
+        type_valid = isinstance(value, bool)
+    if not type_valid:
+        return [f"{path} musi mieć typ {expected_type}."]
+
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{path} ma wartość spoza enum.")
+    if isinstance(value, dict):
+        for required_key in schema.get("required", []):
+            if required_key not in value:
+                errors.append(f"{path}.{required_key} jest wymagane.")
+        properties = schema.get("properties", {})
+        for key, child in value.items():
+            if key not in properties:
+                if schema.get("additionalProperties") is False:
+                    errors.append(f"{path}.{key} nie jest dozwolone.")
+                continue
+            errors.extend(_validate_schema(child, properties[key], f"{path}.{key}"))
+    if isinstance(value, list) and isinstance(schema.get("items"), dict):
+        for index, child in enumerate(value):
+            errors.extend(_validate_schema(child, schema["items"], f"{path}[{index}]"))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if "minimum" in schema and value < schema["minimum"]:
+            errors.append(f"{path} jest mniejsze niż minimum.")
+        if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+            errors.append(f"{path} musi być większe niż exclusiveMinimum.")
+        if "maximum" in schema and value > schema["maximum"]:
+            errors.append(f"{path} przekracza maximum.")
+    if isinstance(value, str) and "pattern" in schema:
+        if re.fullmatch(schema["pattern"], value) is None:
+            errors.append(f"{path} nie pasuje do wymaganego wzorca.")
+    return errors
+
+
+def _text_result(value: Any, *, is_error: bool = False) -> dict[str, Any]:
+    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    result: dict[str, Any] = {"content": [{"type": "text", "text": text}]}
+    if is_error:
+        result["isError"] = True
+    return result
+
+
+def dispatch(message: Any) -> dict[str, Any] | None:
+    """Handle one decoded JSON-RPC message. Notifications return None."""
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        return _rpc_error(message.get("id") if isinstance(message, dict) else None, -32600, "Invalid JSON-RPC request")
+
+    method = message.get("method")
+    request_id = message.get("id")
+    params = message.get("params", {})
+    if not isinstance(method, str):
+        return _rpc_error(request_id, -32600, "Missing method")
+
+    if method.startswith("notifications/"):
+        return None
+    if method == "initialize":
+        requested = params.get("protocolVersion") if isinstance(params, dict) else None
+        return _rpc_result(request_id, {
+            "protocolVersion": requested if requested == PROTOCOL_VERSION else PROTOCOL_VERSION,
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "aether-forge-mcp", "version": __version__},
+            "instructions": "AETHER-FORGE deterministic validation core. Engine writes and arbitrary code execution are not exposed.",
+        })
+    if method == "ping":
+        return _rpc_result(request_id, {})
+    if method == "tools/list":
+        return _rpc_result(request_id, {"tools": TOOLS})
+    if method == "tools/call":
+        if not isinstance(params, dict):
+            return _rpc_error(request_id, -32602, "params must be an object")
+        name = params.get("name")
+        arguments = params.get("arguments", {})
+        if not isinstance(name, str) or name not in _TOOL_FUNCTIONS:
+            return _rpc_result(request_id, _text_result({"error": "Unknown tool", "allowed_tools": sorted(_TOOL_FUNCTIONS)}, is_error=True))
+        if not isinstance(arguments, dict):
+            return _rpc_result(request_id, _text_result({"error": "Tool arguments must be an object"}, is_error=True))
+        tool_definition = next(tool for tool in TOOLS if tool["name"] == name)
+        schema_errors = _validate_schema(arguments, tool_definition["inputSchema"])
+        if schema_errors:
+            return _rpc_result(request_id, _text_result({"valid": False, "errors": schema_errors}, is_error=True))
+        try:
+            value = _TOOL_FUNCTIONS[name](arguments)
+        except (TypeError, ValueError, KeyError, OverflowError) as exc:
+            return _rpc_result(request_id, _text_result({"error": "Invalid tool arguments", "detail": str(exc)}, is_error=True))
+        return _rpc_result(request_id, _text_result(value, is_error=value.get("valid") is False))
+    return _rpc_error(request_id, -32601, f"Method not found: {method}")
+
+
+def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | None = None) -> None:
+    """Serve newline-delimited JSON-RPC messages over stdio."""
+    for raw_line in input_stream:
+        if len(raw_line.encode("utf-8")) > MAX_MESSAGE_BYTES:
+            response = _rpc_error(None, -32700, "Message exceeds maximum size")
+        else:
+            try:
+                message = json.loads(raw_line)
+            except (json.JSONDecodeError, RecursionError):
+                response = _rpc_error(None, -32700, "Parse error or excessive nesting")
+            else:
+                response = dispatch(message)
+        if response is not None:
+            output_stream.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n")
+            output_stream.flush()
+
+
+def main() -> None:
+    """Console entry point. Protocol output is stdout; diagnostics are stderr only."""
+    try:
+        serve(sys.stdin, sys.stdout, sys.stderr)
+    except BrokenPipeError:
+        return
+
+
+if __name__ == "__main__":
+    main()
