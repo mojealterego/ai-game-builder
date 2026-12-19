@@ -1332,3 +1332,268 @@ Każda kategoria otrzymuje mapę źródeł, strategię discovery, schemat rekord
 - żadna kategoria nie może być uznana za kompletną na podstawie listy kilku popularnych marek;
 - wszystkie repozytoria użytkownika spoza obszaru gier także mają kartę audytu i mapę zależności;
 - AEF-002 pozostaje jedynym aktywnym etapem implementacyjnym; rozszerzenie zakresu nie zmienia kolejności realizacji.
+
+### 14.8 Audyt repozytorium AI GAME FACTORY — obowiązkowy portfel integracyjny
+
+**Źródło audytu:** `https://github.com/mojealterego/Ai-game-factory`, gałąź `main`, odczytany snapshot drzewa Git o SHA `b419b8c96026a61db87af1a388ff1c7de5f8a196`. Snapshot zawiera 163 śledzone pliki. To identyfikator audytowanego snapshotu, a nie deklaracja, że repozytorium jest już zintegrowane z AETHER-FORGE.
+
+**Status początkowy w AETHER-FORGE:** `SOURCE_INSPECTED / PARTIAL_AUDIT`. Nie zmieniać na `INTEGRATED` przed przejściem testów kontraktowych i E2E.
+
+#### 14.8.1 Zakres produktu do uwzględnienia
+
+AI GAME FACTORY jest kandydatem do integracji jako niezależna fabryka produkcyjna i zestaw bounded contexts. Do mapowania w AETHER-FORGE wchodzą:
+
+1. **Factory Core i lifecycle produkcji:** projekt, Game DNA, GDD, pipeline od idei do wydania, manifesty, identyfikatory projektu i artefakty.
+2. **Research / Ideation:** Game Research Lab, reference mining, game ideation, scoring wariantów i Game Knowledge Hub.
+3. **Agent OS A00–A61:** rejestr agentów, role, orkiestracja, typed DAG, zadania, uprawnienia, approvals i dowody.
+4. **Narrative / Story World / Cinematic:** świat, postacie, pamięć i relacje, konsekwencje wyborów, rozgałęzienia, QTE, camera/shot flow, continuity i ending resolver.
+5. **AI Game Builder / Compiler:** przejście Prompt → Game Spec → Game DNA → System Design → kod/assety/świat → grywalny projekt.
+6. **Engine Adapter Fabric:** Unreal, Unity, Godot, Cocos, Defold, Stride, MonoGame, Bevy, O3DE, HTML5, Ren'Py i Custom Runtime.
+7. **Asset Factory 2D/3D:** generowanie, wariantowanie, selekcja, edycja, mesh processing, retopologia, UV, PBR, rigging, animacja, LOD, kolizje, optymalizacja i provenance.
+8. **Audio / Voice / Dubbing:** muzyka, SFX, ambient, TTS, voice generation, dubbing, lip-sync, timing i lokalizacja.
+9. **AI Model Factory:** provider routing, Hugging Face, GGUF, modele lokalne i zdalne, kwantyzacja, zgodność sprzętowa, licencje i koszty.
+10. **Provider / Ludo API-MCP:** adaptery usług, routowanie capability i backendowy resolver sekretów.
+11. **Git / Workspace / Knowledge:** repozytoria, snapshoty, commity, patche, issue, release, źródła wiedzy i dowody.
+12. **Execution Runtime / Cloud Workers / Build Farm:** joby, workery, routing wykonania, silnikowe buildy i artefakty.
+13. **QA / Security / IP:** 16 rodzin kontroli jakości, bezpieczeństwo, zgodność licencji, provenance, SBOM/AIBOM i release gates.
+14. **Android Control Center:** mobilne sterowanie projektami, agentami, modelami, workerami, QA i buildami — jako klient Control Plane, a nie host dla ciężkich buildów.
+
+Nie wolno kopiować całej implementacji do AETHER-FORGE bez decyzji architektonicznej. Najpierw porównać granice domen, wersje schematów i API; wybrać reuse przez kontrakt, adapter, zależność pakietową lub pozostawienie niezależnego repozytorium.
+
+#### 14.8.2 Inwentaryzacja źródeł i plików
+
+Audytowany snapshot zawiera m.in.:
+- `packages/factory-core/src/`: moduły pipeline, model factory, provider routing, agent runtime, adaptery silników, Build Center, QA, bezpieczeństwo, Git/Knowledge i Android Control Center;
+- `docs/`: Master Spec, architektura Factory, AI Game Builder Engine, AI Game Compiler, Asset Factory, 3D Asset Factory, Audio/Dubbing, Build Center, QA, Engine Workers, Execution Runtime, Android Control Center, Android Native i Security/IP;
+- `config/capability-matrix.json`: katalog referencyjnych rodzin capability, silników, artefaktów i platform;
+- `.github/workflows/`: Android Build Center, Factory Build Farm, factory-core CI i typecheck;
+- `apps/android-native/`: aktualny natywny klient Kotlin/Jetpack Compose;
+- `android-native/`: starsza, równoległa lokalizacja projektu Android;
+- `AGENTS.md` i własne `ROADMAP.md`: reguły kolejności i aktywny etap GF-001 w audytowanym repozytorium.
+
+Repozytorium AI GAME FACTORY utrzymuje własną blokadę realizacji: GF-001 jest tam aktywnym etapem audytu i traceability. Integracja z AETHER-FORGE nie może omijać ani nadpisywać tej kolejności; obie roadmapy pozostają odrębnymi źródłami prawdy dla swoich repozytoriów.
+
+#### 14.8.3 Rzeczywisty poziom adapterów silnikowych — ważne ograniczenie
+
+W kodzie `packages/factory-core/src/engine-registry.ts` rejestr identyfikatorów obejmuje dokładnie:
+`unreal`, `unity`, `godot`, `cocos`, `defold`, `stride`, `monogame`, `bevy`, `o3de`, `html5`, `renpy`, `custom`.
+
+Odczytany kod pokazuje:
+- Unity ma własny `UnityEngineAdapter`;
+- Ren'Py ma własny `RenPyEngineAdapter`;
+- pozostałe identyfikatory korzystają z ogólnego `GeneratedProjectEngineAdapter`, który generuje szkielety plików projektu;
+- `engine-project-generator.ts` generuje pliki startowe i sprawdza obecność wybranych wymaganych ścieżek; walidacja obecności plików nie jest dowodem poprawnego otwarcia projektu przez SDK;
+- `engine-build-worker.ts` mapuje polecenia dla RunUAT/BuildCookRun, Unity batchmode, Godot headless, Cocos CLI, Defold Bob, dotnet, Cargo, CMake, npm i Ren'Py CLI. Sam plan komendy nie dowodzi, że proces został uruchomiony ani że build się powiódł;
+- `createEngineWorker(runner)` może przekazać komendę do wstrzykniętego process runnera, ale w audytowanym kodzie obecność interfejsu nie dowodzi istnienia skonfigurowanego workera środowiskowego.
+
+**Wykryty problem semantyki sukcesu:** ogólny `GeneratedProjectEngineAdapter.execute()` zwraca `status: "succeeded"` i diagnostykę „Operation delegated to ... worker”, chociaż metoda sama nie wywołuje workera. To pozwala pomylić przyjęcie/delegowanie operacji z jej wykonaniem.
+
+Wymagania integracyjne:
+1. Wspólny model statusu ma rozdzielać co najmniej przyjęcie, kolejkę, delegowanie, wykonywanie, sukces, błąd, anulowanie i blokadę.
+2. `SUCCEEDED` wolno zwrócić wyłącznie po odpowiedzi rzeczywistego workera/procesu i sprawdzeniu warunków sukcesu; komunikat „delegated” lub samo utworzenie scaffoldu nie jest dowodem wykonania gry.
+3. Każdy wynik musi zawierać `jobId`, identyfikator workera/adaptera, przypięty engine/toolchain/version, exit code dla procesu, diagnostykę, dowody oraz referencje artefaktów, gdy wynik je deklaruje.
+4. Błędy konfiguracji SDK, brak toolchainu, timeout, anulowanie, brak licencji i brak uprawnień mają jawne typowane stany; nie mogą być mapowane na sukces.
+5. Testy kontraktowe mają sprawdzić, że worker nieuruchomiony, worker odrzucony, timeout i niezerowy exit code nigdy nie dają statusu `SUCCEEDED`.
+6. Każdy engine adapter musi mieć macierz: bootstrap, project validation, import/export, scene/code operation, build, run, test, platformy i wersje. Pole nieobsługiwane zwraca `UNSUPPORTED`, a nie sukces zastępczy.
+
+#### 14.8.4 Factory Core, API i wykonanie
+
+W kodzie Factory Core znajdują się m.in.:
+- kontrakty Android Control Center i opisy endpointów: utworzenie projektu, utworzenie gry, generowanie DNA, uruchomienie agentów, generowanie assetów/kodu, build, QA, odczyt artefaktu i stanu pipeline;
+- `canDeliverArtifact()`, które wymaga zakończonego builda, zaliczonego QA oraz URI, SHA-256 i dodatniego rozmiaru artefaktu;
+- `requiredQAGatesForRelease()` z 16 rodzinami kontroli;
+- `FactoryExecutionRuntime` przyjmujący zależne od środowiska adaptery providerów, silników, workerów, Build Farm i Ludo;
+- brak skonfigurowanego wykonawcy może zakończyć etap błędem `NO_EXECUTION_BACKEND`.
+
+Kontrakty typów i deskryptory endpointów nie są serwerem HTTP/API. Dokumentacja wskazuje, że produkcyjny transport, autoryzacja, odświeżanie sesji, trwały workspace, cloud workers, inference i Build Farm wymagają rzeczywistych adapterów/backendu.
+
+Wymagania integracyjne:
+- zdefiniować kanoniczne kontrakty AETHER-FORGE ↔ AI GAME FACTORY dla projektu, Game DNA/GDD, jobów, assetów, agentów, silnika, QA, artefaktów i provenance;
+- przypiąć `schemaVersion`, `contractVersion`, `projectId`, `jobId`, `idempotencyKey`, `traceId`, źródłowy commit i hash payloadu;
+- sprawdzić kompatybilność wsteczną, nieznane pola, migracje, konflikt wersji i round-trip;
+- transport ma uwierzytelniać każdą operację, ograniczać ją do projektu/zasobu/akcji i nie ujawniać sekretów klientowi Android;
+- odczyty stanu oraz polecenia muszą mieć jawne timeout/cancellation/retry i idempotencję; operacje destrukcyjne/publikacja wymagają approval;
+- backend i worker mają zwracać dowody ze źródła wykonania, a nie tekstowe zapewnienie agenta.
+
+#### 14.8.5 Testy i CI — inwentaryzacja, nie deklaracja PASS
+
+W snapshotcie znaleziono 17 plików `.test.ts` w `packages/factory-core/src/`, m.in. testy pipeline, Android Control Center, Build Center, execution runtime, Knowledge Hub, Git, Hugging Face, model factory, narrative, no-code agent builder, QA, security/IP, 3D asset factory i Unity adapter.
+
+Jednocześnie główny `package.json` udostępnia skrypt `typecheck:factory-core`, a odczytane workflow `factory-core-ci.yml` i `factory-core-typecheck.yml` wykonują instalację zależności oraz TypeScript typecheck. W tym audycie nie uruchamiano zestawu testów z repozytorium AI GAME FACTORY; samo istnienie plików testowych nie stanowi wyniku testu. Workflow Android Build Center definiuje zadania Gradle, weryfikację plików APK/AAB, checksumy i manifest, ale nie jest to dowód, że konkretny run CI zakończył się sukcesem.
+
+Wymagania:
+1. Dodać deterministyczny runner testów jednostkowych/integracyjnych dla Factory Core i jawne polecenie CI, które uruchamia testy, a nie wyłącznie typecheck.
+2. Dołączyć raport pokrycia dla krytycznej logiki: statusy jobów, idempotencja, approvals, routing, statusy workerów, engine adapters, QA gate, podpisy i delivery.
+3. Dodać testy E2E od Android Control Center przez rzeczywisty API transport i worker aż do weryfikacji artefaktu.
+4. Dodać fault injection: offline, brak backendu, 401/403, token expiry, 429, 5xx, timeout, worker crash, retry, duplikat zdarzenia, reorder, przerwany transfer i konflikt aktualizacji.
+5. CI ma przypinać wersje toolchainów, raportować SBOM i licencje, przechowywać manifest builda i sumy kontrolne; nie wykonywać nieufnych skryptów repozytoriów przy samym discovery.
+6. Testy nie mogą być zastępowane samym mockiem; dla brakującej infrastruktury dostarczyć lokalne symulacje protokołu, awarii i ograniczeń zasobów.
+
+#### 14.8.6 Mapowanie na roadmapę AETHER-FORGE
+
+| Obszar AI GAME FACTORY | Docelowe mapowanie AETHER-FORGE | Granica integracji |
+|---|---|---|
+| Factory Core, Game DNA, GDD, project lifecycle | AEF-003, AEF-005, AEF-011 | Wspólny IR i migracje; nie współdzielić przypadkowych modeli |
+| Research Lab, Ideation, Knowledge Hub | AEF-013, AEF-038–041 | Źródła z dowodami, wersją i licencją |
+| Agent OS A00–A61, no-code DAG | AEF-014, AEF-029, AEF-004 | Typed graph, capability scopes, approvals i replay |
+| Story World, Narrative, Cinematic | AEF-017, AEF-018, AEF-030 | Kanoniczny stan świata i deterministyczne konsekwencje |
+| Engine Adapter Fabric | AEF-007, AEF-012, AEF-039, AEF-042–043 | Adaptery per silnik; scaffold ≠ build/run |
+| Asset Factory 2D/3D, Tripo | AEF-006, AEF-018, AEF-032, AEF-041 | Format, provenance, prawa i fidelity import/export |
+| Audio, dubbing, lip-sync | AEF-018, AEF-030, AEF-041 | Consent, licencje głosu, timing i testy jakości |
+| Model Factory, GGUF, Hugging Face, providers | AEF-013, AEF-015, AEF-038, AEF-041–042 | Routing po capability, sprzęcie, prywatności i koszcie |
+| Git, Knowledge, workspace | AEF-011, AEF-021, AEF-040–041 | Snapshot, konflikt, idempotencja i offline-first |
+| Cloud Workers, Execution Runtime, Build Farm | AEF-016, AEF-022–023, AEF-035 | Sandbox, limity, realny runner i dowody wykonania |
+| QA, Security/IP, 16 gate'ów | AEF-010, AEF-019–020, AEF-044 | Evidence-driven release gate, nie etykieta UI |
+| Android Control Center | AEF-025, AEF-034 | Natywny klient, API, cache, synchronizacja i approvals |
+| Multiplayer / LiveOps, jeśli obecne w dalszych źródłach | AEF-027, AEF-036 | Interfejsy backendu, identity, persistence, observability |
+
+**Reguła:** mapowanie nie oznacza przeniesienia etapu do realizacji równoległej. AEF-002 pozostaje jedynym aktywnym etapem.
+
+---
+
+### 14.9 Audyt dwóch dostarczonych APK AI GAME FACTORY
+
+Analizowano statycznie dwa pliki:
+- `AI-Game-Factory-debug.apk`
+- `AI-Game-Factory-correct-icon-debug.apk`
+
+Nie instalowano ani nie uruchamiano tych plików. Oba archiwa ZIP przechodzą kontrolę strukturalną `unzip -t`; nie jest to test instalacji Android, działania UI, sieci ani funkcji biznesowych.
+
+#### 14.9.1 Identyfikacja i integralność plików
+
+| Pole | `AI-Game-Factory-debug.apk` | `AI-Game-Factory-correct-icon-debug.apk` |
+|---|---:|---:|
+| Rozmiar APK | 11 440 366 B | 24 341 576 B |
+| SHA-256 | `ebcda806ec0aa14ec236401f767f901cf2434f97429e543cced6f124ba2932b0` | `b3cbdde544978d32e7ca2cca042dba3f582189e0ca4153bb2dd2e44fb20eeb7b` |
+| Liczba wpisów ZIP | 133 | 138 |
+| Rozmiar rozpakowany | 28 932 252 B | 41 833 033 B |
+| Package ID | `ai.gamefactory.mobile.debug` | `ai.gamefactory.mobile.debug` |
+| versionCode / versionName | `1 / 0.1.0` | `1 / 0.1.0` |
+| minSdk / targetSdk | `26 / 36` | `26 / 36` |
+| Debuggable | `true` | `true` |
+
+Oba artefakty są buildami debug. Nie są dowodem gotowego, podpisanego produkcyjnego wydania.
+
+#### 14.9.2 Różnice między buildami — poprawiona ikona
+
+- Build `correct-icon` ma jawne `android:icon` i `android:roundIcon` skierowane na `@mipmap/ic_launcher`; bazowy APK nie zawiera tych atrybutów.
+- W poprawionym APK dodano pięć bitmap ikon w folderach mdpi, hdpi, xhdpi, xxhdpi i xxxhdpi.
+- Każdy z pięciu plików zawiera dokładnie ten sam obraz PNG 1254×1254 px, RGB bez kanału alpha; pojedynczy plik ma 2 579 929 B. Zasoby nie są rzeczywistymi wariantami gęstości.
+- Łączny rozmiar pięciu kopii wynosi 12 899 645 B. Wzrost całego APK wynosi około 12,9 MB i jest niemal w całości skutkiem tych zduplikowanych bitmap.
+- Nie znaleziono zasobów XML adaptive icon ani osobnego wariantu monochromatycznego. `roundIcon` wskazuje na ten sam zasób bitmapowy co `icon`.
+
+Wymagania dla finalnego pipeline ikon:
+1. Stosować adaptive icon foreground/background i monochromatyczny wariant tam, gdzie target platformy tego wymaga; dla starszych launcherów dostarczać rzeczywiste, optymalizowane bitmapy gęstości.
+2. Wprowadzić test safe-zone, maskowania okrągłego/zaokrąglonego i czytelności na jasnym/ciemnym tle.
+3. Nie kopiować tej samej bitmapy 1254 px do wszystkich bucketów; generować prawidłowe rozmiary docelowe, kompresję i kontrolę alpha.
+4. Automatycznie sprawdzać zasoby manifestu, obecność ikon, rozdzielczości, rozmiary, warianty round/adaptive/monochrome i rozmiar końcowego APK.
+5. Dodać regresję wizualną ikon na kilku launcherach/emulatorach i na rzeczywistym urządzeniu.
+6. Utrzymać limit każdej paczki dystrybucyjnej do 100 MB; raportować rozmiar skompresowany i rozpakowany oraz budżet zasobów.
+
+#### 14.9.3 Porównanie DEX i kodu
+
+Główne pliki DEX `classes.dex`, `classes3.dex` i `classes4.dex` są bajtowo identyczne w obu APK. `classes2.dex` różni się nieznacznie (252 B), co odpowiada zmianom zasobów/generowanych identyfikatorów, a nie nowej implementacji funkcji. Wniosek: build `correct-icon` jest w zakresie kodu aplikacji praktycznie tym samym buildem co bazowy APK, z poprawionymi deklaracjami i zasobami ikony.
+
+W obu APK występują klasy ekranu aplikacji, m.in. `MainActivity`, `MainActivityKt` i `ControlCenterUiState`. Stringi takie jak `Factory API: READY`, `Agent Runtime`, `Project Workspace`, `Cloud Workers`, `Model Registry`, `Build Farm` i `START GAME FACTORY` są tekstami w binarium; ich obecność nie dowodzi połączenia z API ani działania tych usług.
+
+W aktualnym `main` repozytorium AI GAME FACTORY klasa stanu w pliku `apps/android-native/app/src/main/java/ai/gamefactory/mobile/MainActivity.kt` nazywa się `FactoryState`, a nie `ControlCenterUiState`. Dokładnego commita źródłowego, z którego zbudowano dostarczone APK, nie udało się potwierdzić na podstawie artefaktów. To jest luka provenance: kolejne buildy muszą zawierać manifest z commit SHA i parametrami kompilacji.
+
+#### 14.9.4 Manifest, uprawnienia i ryzyka bezpieczeństwa
+
+Statycznie odczytany manifest obu APK wskazuje:
+- `android:debuggable=true`;
+- `android:allowBackup=true`;
+- launcher Activity `ai.gamefactory.mobile.MainActivity`, exported dla wejścia MAIN/LAUNCHER;
+- brak deklaracji `android.permission.INTERNET`;
+- obecne deklaracje `WAKE_LOCK`, `ACCESS_NETWORK_STATE`, `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` i wygenerowanej permission dla dynamic receiver.
+
+Brak `INTERNET` oznacza, że te konkretne APK nie mają zadeklarowanego standardowego dostępu do zewnętrznej komunikacji HTTP/API. `ACCESS_NETWORK_STATE` nie zapewnia połączenia sieciowego. Obecność klas WorkManager/AndroidX Startup nie dowodzi, że istnieje działająca kolejka offline, synchronizacja lub klient API.
+
+Wymagania:
+1. Przy podłączeniu rzeczywistego Factory API dodać najmniejszy wymagany zestaw uprawnień i testować go w finalnym, zmergowanym manifeście; nie dodawać uprawnień bez uzasadnienia.
+2. W buildach produkcyjnych wymuszać `debuggable=false`; build debug musi być jednoznacznie oznaczony i odseparowany od release.
+3. Ocenić `allowBackup` i reguły backup/data extraction. Tokeny, sekrety i wrażliwe dane projektu nigdy nie mogą być kopiowane niezabezpieczonym backupem.
+4. Wymagać Android Keystore dla sekretów urządzeniowych, tokenów krótkotrwałych i rotacji sesji; klucze providerów pozostają po stronie backendu.
+5. Dodać testy permission minimization, exported components, backup/restore, deep links, network security config, cleartext rejection i log redaction.
+6. Nie raportować statusu chmury/modelu/build farm jako READY, jeśli nie istnieje świeży, uwierzytelniony health check albo odczyt rzeczywistego statusu backendu.
+
+---
+
+### 14.10 Audyt aktualnego natywnego klienta Android w AI GAME FACTORY
+
+W repozytorium AI GAME FACTORY README i workflow wskazują `apps/android-native/` jako bieżący tor Android Control Center. Istnieje równocześnie drugi katalog `android-native/` ze starszą aplikacją i inną przestrzenią nazw. Obydwa drzewa zawierają osobne pliki Gradle/manifest/kod Activity.
+
+**Różnica źródeł:**
+- `apps/android-native/`: namespace i applicationId `ai.gamefactory.mobile`, minSdk 26, targetSdk 36, compileSdk 36, Kotlin/Compose, Java toolchain 17; debug wariant dokleja suffix `.debug`.
+- `android-native/`: starsza ścieżka z namespace/applicationId `com.mojealterego.aigamefactory` i prostym ekranem tekstowym. Nie jest ścieżką wskazaną przez aktualne workflow Android Build Center.
+
+Nie usuwać ani nie scalać starszego katalogu bez porównania historii i zależności. Wprowadzić jawny status `LEGACY` lub udokumentowaną decyzję o utrzymaniu, wskazać jeden canonical Android project path i sprawdzić referencje w workflow, dokumentacji, skryptach i CI.
+
+#### 14.10.1 Zaobserwowane zachowanie aktualnego MainActivity
+
+Odczytany plik `apps/android-native/app/src/main/java/ai/gamefactory/mobile/MainActivity.kt` używa stanu `FactoryState` trzymanego przez Compose `remember { mutableStateOf(...) }`. W tym pliku:
+- tworzenie projektu zmienia lokalny stan UI i zamyka dialog; nie zapisuje projektu do trwałego magazynu ani nie wysyła żądania API;
+- RUN FACTORY zmienia lokalnie nazwę projektu, status pipeline i agentów;
+- RUN BUILD PIPELINE zmienia lokalne etykiety build/QA/artifact na RUNNING/QUEUED, ale nie dispatchuje joba do Build Farm;
+- przycisk STORY STUDIO ma pusty handler `onClick = { }`;
+- Project Workspace prezentuje statyczną listę silników `Unreal • Unity • Godot • Web`;
+- ekran Agents prezentuje stałe wartości A00–A61, FACTORY CORE, CONTROLLED i AUDITED, a nie dane odczytane z runtime;
+- część pól domyślnie pokazuje `READY`, a w dashboardzie występuje statyczny tekst `CONTROL PLANE ONLINE`.
+
+Wniosek: aktualnie odczytany MainActivity jest lokalnym prototypem Control Center. Nie potwierdza jeszcze działającej integracji z Factory API, agent runtime, workerami, model registry, Git ani Build Farm. Nie wolno przedstawiać tych etykiet jako rzeczywistego stanu infrastruktury.
+
+#### 14.10.2 Wymagany plan doprowadzenia Android Control Center do rzeczywistej integracji
+
+1. **UI / Clean Architecture:** rozdzielić Compose UI, ViewModel/State holder, use cases, domenowe porty, data repositories i adaptery transportowe; UI nie może implementować logiki sieci, polityk ani storage.
+2. **Jawne stany:** `Idle`, `Loading`, `Success`, `Empty`, `Error`, `Offline`, `Queued`, `NeedsApproval`. Nie zastępować rzeczywistego statusu domyślnym READY.
+3. **Factory API client:** implementować kontrakt endpointów z dokumentacji AI GAME FACTORY dopiero po uzgodnieniu wersjonowanego kontraktu z AETHER-FORGE. Wymagać TLS, auth, krótkotrwałych tokenów, refresh, request correlation ID, timeout, cancellation i typowanych błędów.
+4. **Project workspace:** trwały identyfikator projektu, cache lokalny, repozytorium projektów, import/export i odzyskiwanie stanu po restarcie.
+5. **Offline-first job queue:** trwała kolejka poleceń, idempotency key, outbox, retry z jitterem, pause/resume/cancel, rozwiązywanie konfliktów, deduplikacja i raport stanu synchronizacji.
+6. **Job/event stream:** polling/WebSocket/SSE jako wymienne adaptery; reconnect, backoff, monotonic sequence, event replay, heartbeat i odzyskiwanie po utracie łączności.
+7. **Agent console:** rzeczywisty agent registry, status jobów, uprawnienia/capability, approvals, evidence, logi z redakcją sekretów i jawny błąd/brak backendu.
+8. **Model/provider registry:** wykrywanie realnie dostępnych modeli/providerów, kosztu, limitów, licencji, local/cloud route i kompatybilności sprzętowej; nie przechowywać kluczy providerów na urządzeniu.
+9. **Build Center:** wysłanie rzeczywistego żądania build, odbiór worker run ID, logów, exit code, QA gates, artifact URI, dodatniego rozmiaru i SHA-256; żądanie sign nie może być utożsamione z podpisem.
+10. **Deep links / downloads:** weryfikować host/URI, checksum, rozmiar, typ MIME i pochodzenie artefaktu; pobieranie wznawialne i bezpieczne.
+11. **UX / dostępność:** duże fonty, TalkBack, kontrast, orientacja, tablet/telefon, stany pustej listy, brak sieci, brak uprawnień i odrzucone approvals.
+12. **Telemetria:** p50/p95/p99 czasu odpowiedzi API i operacji UI, ANR/crash-free sessions, pamięć, zużycie transferu/baterii i płynność klatek; redakcja PII i sekretów.
+
+#### 14.10.3 Kryteria zaliczenia Android Control Center
+
+- Testy jednostkowe use case, ViewModel/State holder, statusów, walidacji i retry.
+- Testy integracyjne repository/API, cache, lokalnej kolejki, synchronizacji i konfliktów.
+- E2E: utworzenie projektu → zapis → zamknięcie/ponowne otwarcie → wysłanie joba → status z backendu → approval → build → QA → pobranie artefaktu → checksum.
+- E2E bez sieci: utworzenie lokalnego draftu, kolejka żądań, restart procesu, reconnect, brak duplikacji efektu i odzyskanie statusu.
+- Symulacje: 401/403, token expiry, 429, 5xx, timeout, reset połączenia, worker crash, zduplikowane/reordered eventy, uszkodzony JSON, błędny checksum, brak pamięci i anulowanie.
+- Test UI potwierdza, że wszystkie przyciski wykonują deklarowaną akcję; inert handlers są niedopuszczalne dla funkcji prezentowanych jako dostępne.
+- Testy urządzeniowe na Android API 26 oraz aktualnych targetach, różnych gęstościach, ARM64 i profilach ograniczonej pamięci.
+- Brak fałszywych statusów READY/RUNNING/SUCCEEDED; każdy stan runtime wskazuje źródło, timestamp i evidence ID.
+- Build release musi mieć `debuggable=false`, prawidłowy manifest, podpis, SBOM, provenance, hash i sprawdzony rollback.
+
+---
+
+### 14.11 Pochodzenie buildów, artefakty i release evidence dla zewnętrznych fabryk
+
+Każdy APK/AAB lub artefakt wygenerowany w zewnętrznym repozytorium i następnie przyjmowany przez AETHER-FORGE musi mieć maszynowo czytelny manifest builda:
+- źródłowe repozytorium, branch/tag oraz dokładny commit SHA;
+- ścieżkę projektu i digest źródłowego drzewa albo manifestu wejścia;
+- wersje JDK, Gradle, Android Gradle Plugin, Kotlin, SDK/build tools i zależności;
+- variant/build type, applicationId, versionCode/versionName, min/target/compile SDK;
+- identyfikator workflow/run, runner image i parametry builda;
+- SHA-256, rozmiar, MIME/format, podpis/certyfikat i raport weryfikacji podpisu;
+- testy uruchomione w CI, wynik, coverage, device matrix i linki do dowodów;
+- SBOM, licencje, provenance komponentów, status debug/release i politykę retencji.
+
+Build bez wskazanego źródłowego commita ma status `PROVENANCE_INCOMPLETE`, nie `VERIFIED_RELEASE`. Jeśli źródło APK różni się od bieżącego `main`, raport musi wskazać tę rozbieżność i nie może przypisać artefaktu do najnowszego kodu bez dowodu.
+
+**Kryteria końcowe integracji AI GAME FACTORY z AETHER-FORGE:**
+1. Karta repozytorium obejmuje wszystkie główne bounded contexts i wskazuje właściciela kontraktu.
+2. Każdy moduł ma decyzję: reuse, adapter, zależność, niezależny system, research albo blocked.
+3. Wspólne modele przechodzą schema/contract tests i migracje.
+4. Żaden status SUCCEEDED nie wynika jedynie z utworzenia pliku, etykiety UI, zaakceptowania komendy lub delegowania zadania.
+5. Android Control Center ma działający transport, storage, offline queue, approvals i E2E z workerem.
+6. Buildy mają przypięte źródło, toolchain, provenance, SBOM, hash, podpis i wyniki testów.
+7. Ikony i zasoby Androida przechodzą testy wariantów/gęstości i budżetu rozmiaru.
+8. APK/AAB są instalowane i testowane na macierzy urządzeń przed uznaniem release za gotowy.
+9. Wszystkie wymagane artefakty dystrybucyjne mają maksymalnie 100 MB na pojedynczą paczkę; większe pliki są dzielone na części z manifestem/checksumami i wznowieniem.
+
+**Status tego audytu:** dokumentacja, kod źródłowy, pliki testowe, workflows i oba APK zostały statycznie przeanalizowane. Nie uruchomiono builda repozytorium AI GAME FACTORY, nie wykonano jego 17 plików testowych, nie uruchomiono workflow CI, nie instalowano APK i nie przeprowadzono testu na fizycznym urządzeniu. Żaden z tych punktów nie może być oznaczony jako PASS na podstawie samego audytu statycznego.
