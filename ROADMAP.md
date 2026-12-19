@@ -1057,6 +1057,78 @@ Kryteria zaliczenia:
 - poprawne wykrywanie duplikatów, forków, upstream i konfliktów;
 - żaden import nie modyfikuje zdalnego repozytorium.
 
+
+#### Obowiązkowy portfel repozytoriów użytkownika — integracja naszych projektów
+
+To jest jawny zakres AEF-040 i obowiązkowy rejestr wejściowy dla całego AETHER-FORGE. Nie wystarczy ogólna możliwość podłączenia GitHub/GitLab. Game Builder ma wykryć, zinwentaryzować, przeanalizować i połączyć nasze istniejące projekty, zachowując ich samodzielność i historię. Poniższe repozytoria zostały odnalezione w portfelu konta GitHub; ich obecność nie oznacza jeszcze audytu kodu ani gotowej integracji. Każde otrzymuje początkowy status `DISCOVERED_PENDING_AUDIT`.
+
+**A. Projekty gier, prototypów i treści interaktywnych**
+| Repozytorium | Rola do zweryfikowania w AETHER-FORGE | Źródło |
+|---|---|---|
+| Gry-planszowe- | Gry planszowe / aplikacja Android | https://github.com/mojealterego/Gry-planszowe- |
+| Synapse | Gra imprezowa / interaktywna | https://github.com/mojealterego/Synapse |
+| Aura-game | Projekt gry | https://github.com/mojealterego/Aura-game |
+| Chemia-game | Gra edukacyjna | https://github.com/mojealterego/Chemia-game |
+| CCR-WORLD | Świat/projekt gry — klasyfikacja do audytu | https://github.com/mojealterego/CCR-WORLD |
+| Cz-owiek-Roku | Projekt gry/interaktywny — klasyfikacja do audytu | https://github.com/mojealterego/Cz-owiek-Roku |
+| Man-in-the-year | Projekt gry/interaktywny — klasyfikacja do audytu | https://github.com/mojealterego/Man-in-the-year |
+| construct-3-games | Projekty i przykłady Construct 3 | https://github.com/mojealterego/construct-3-games |
+| CN_Patch.RenPy_Games | Projekty/narzędzia związane z Ren'Py | https://github.com/mojealterego/CN_Patch.RenPy_Games |
+| Detroit-Become-Human-Randomizer | Narzędzie/moduł do gry | https://github.com/mojealterego/Detroit-Become-Human-Randomizer |
+| Heavy-Rain | Projekt związany z grą Heavy Rain — klasyfikacja/licencja do audytu | https://github.com/mojealterego/Heavy-Rain |
+| open_spiel | Framework/środowisko gier i badań | https://github.com/mojealterego/open_spiel |
+| pycolab | Framework do gier 2D / środowisk | https://github.com/mojealterego/pycolab |
+
+**B. Fabryki gier, edytory, adaptery i narzędzia developerskie**
+| Repozytorium | Rola do zweryfikowania | Źródło |
+|---|---|---|
+| Ai-game-factory | Fabryka/generowanie gier AI | https://github.com/mojealterego/Ai-game-factory |
+| GameDev-MCP-Server | Serwer narzędzi developerskich do gier | https://github.com/mojealterego/GameDev-MCP-Server |
+| AI-Game-Dev-CLI-Core | CLI / core automatyzacji game developmentu | https://github.com/mojealterego/AI-Game-Dev-CLI-Core |
+| Desktop-AAA-Game-Builder-No-Code- | Kandydat na desktopowy builder AAA | https://github.com/mojealterego/Desktop-AAA-Game-Builder-No-Code- |
+| Desktop-AAA-Game-Builder-No-Code | Kandydat na desktopowy builder AAA; możliwy duplikat/inna iteracja — nie scalać bez analizy | https://github.com/mojealterego/Desktop-AAA-Game-Builder-No-Code |
+| Claude-Code-Game-Studios | Agentowe studio game development | https://github.com/mojealterego/Claude-Code-Game-Studios |
+| Unreal-MCP | Integracja narzędzi Unreal przez MCP | https://github.com/mojealterego/Unreal-MCP |
+| Unity-MCP2 | Integracja Unity przez MCP | https://github.com/mojealterego/Unity-MCP2 |
+| Unreal-AI-Niagara | Narzędzia AI/Niagara dla Unreal | https://github.com/mojealterego/Unreal-AI-Niagara |
+| Unreal-AI-Template | Szablony/AI dla Unreal | https://github.com/mojealterego/Unreal-AI-Template |
+| OpenAI-Api-Unreal | Integracja API AI z Unreal | https://github.com/mojealterego/OpenAI-Api-Unreal |
+| Dialogic | Narzędzia dialogowe / narracyjne — sprawdzić upstream/fork i licencję | https://github.com/mojealterego/dialogic |
+| PixelVision8 | Retro game engine/toolchain — sprawdzić upstream/fork i licencję | https://github.com/mojealterego/PixelVision8 |
+| GDevelop | Silnik/no-code game development — sprawdzić upstream/fork i licencję | https://github.com/mojealterego/GDevelop |
+| renpy | Silnik narracyjny Ren'Py — sprawdzić upstream/fork i licencję | https://github.com/mojealterego/renpy |
+
+**C. Projekty i usługi wspierające gry — integracja przez kontrakty**
+| Repozytorium / projekt | Wymagana rola | Źródło |
+|---|---|---|
+| Nem-master | Projekt gry Telegram / Newmaster; ocenić mechaniki, backend i możliwość wykorzystania komponentów | https://github.com/mojealterego/Nem-master |
+| Server | Wspólna infrastruktura backendowa, storage, kolejki i usługi dla gier | https://github.com/mojealterego/Server |
+| OMEGA-MCP-Server | Warstwa narzędzi i orkiestracji MCP | https://github.com/mojealterego/OMEGA-MCP-Server |
+| NewGPT | Agenci, workspace i automatyzacja produkcji; repozytorium GitLab | https://gitlab.com/mojealterego |
+| Digital-Life / ImandraX | Usługi i komponenty AI/knowledge do oceny pod kątem agentów i walidacji | https://github.com/mojealterego/Digital-Life |
+| New-Math-Engine | Silnik matematyczny do symulacji, procedural generation i obliczeń | https://github.com/mojealterego/New-Math-Engine |
+| Knowledge & Projects | Baza wiedzy, odkrywanie providerów i źródeł | https://github.com/mojealterego/Knowledge-and-Projects |
+| OCAF Runtime | Runtime/wykonanie i integracja komponentów — kontrakt do audytu | https://github.com/mojealterego/OCAF-Runtime |
+| Omnitemporal Memory | Pamięć i kontekst agentów — integracja przez API/kontrakt | https://github.com/mojealterego/Omnitemporal-memory |
+| Omega X Evolution | Badania/komponenty AI — integracja po audycie kontraktów | https://github.com/mojealterego/Omega-X-Evolution |
+
+**D. Wymagany proces integracji każdego repozytorium**
+1. Potwierdzić URL, właściciela, default branch, status archiwizacji, commit i czy repo jest upstream, forkiem, mirror'em czy autorskim projektem. Nie zakładać autorstwa na podstawie obecności na koncie.
+2. Odczytać README, licencję, manifesty, strukturę katalogów, dokumentację, CI i testy; wykonać inwentaryzację języków, silników, zależności, assetów i usług.
+3. Sporządzić kartę repozytorium: cel, dojrzałość, moduły, API, wejścia/wyjścia, zależności, licencje, bezpieczeństwo, koszty, testy, ograniczenia i możliwe zastosowanie w AETHER-FORGE.
+4. Utworzyć graf zależności między repozytoriami i wskazać komponenty do: reuse przez API, adaptera, package dependency, submodule/subtree, inspiracji/benchmarku, archiwizacji lub odrzucenia. Nie kopiować kodu w ciemno.
+5. Ustalić integrację bez utraty samodzielności repozytoriów: wersjonowane kontrakty, przypięte commity/releases, provenance, SBOM, testy kompatybilności i rollback.
+6. Zidentyfikować duplikaty (w tym dwie wersje Desktop-AAA-Game-Builder), ale nie scalać ani nie usuwać bez audytu i jawnej decyzji.
+7. Dla każdego projektu przeprowadzić test adaptera i test end-to-end przepływu z AETHER-FORGE, jeśli integracja jest technicznie i prawnie możliwa.
+8. Wymagane repozytoria pozostają w rejestrze również wtedy, gdy ich integracja jest zablokowana licencją, brakiem utrzymania, niezgodnym stackiem lub brakiem dostępu.
+
+**Kryteria zaliczenia portfela:**
+- 100% wykrytych repozytoriów z portfela użytkownika ma kartę audytu i jawny status;
+- 100% repozytoriów sklasyfikowanych jako bezpośrednio związane z grami ma decyzję integracyjną oraz właściciela kontraktu;
+- graf zależności pokazuje połączenia, duplikaty, upstream/fork i brakujące interfejsy;
+- każdy rzeczywiście integrowany komponent ma przypiętą wersję, licencję, testy kontraktowe, testy regresji i rollback;
+- brak deklaracji „zintegrowano”, dopóki testy nie potwierdzą działającego przepływu.
+
 ### AEF-041 — Federated Package, SDK, Asset, Model & Knowledge Registries
 1. Opracować jeden rejestr metadanych dla package registries, SDK, bibliotek, pluginów, toolchainów, kontenerów OCI, modeli AI, datasetów, assetów, dokumentacji, benchmarków i archiwów.
 2. Zapewnić konektory co najmniej do głównych ekosystemów: npm, PyPI, Cargo/crates.io, Go Modules, Maven/Gradle, NuGet, RubyGems, Packagist, Hex, Hackage, CPAN, Swift Package Manager, CocoaPods, Pub, Conda, CRAN, Conan, vcpkg, LuaRocks, Haxelib, Deno, Homebrew i OCI; katalog pozostaje rozszerzalny.
