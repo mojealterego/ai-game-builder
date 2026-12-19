@@ -1154,7 +1154,7 @@ Nie tworzyć ich wszystkich od razu. Są to granice docelowe, które mają zosta
 7. AEF-038–043 rozszerzają pokrycie języków, silników, repozytoriów, rejestrów i toolchainów; nie są poleceniem do pracy równoległej.
 8. Katalog wszystkich znanych pozycji nie oznacza automatycznej obsługi wykonawczej. Każdy język/silnik/provider ma jawny poziom pokrycia, źródło, licencję i wyniki testów.
 9. AEF-044 jest jedynym końcowym etapem publikacji aplikacji i paczek gry.
-8. Wszystkie nowe pliki, dokumenty, repozytoria i materiały rozmów będą dopisywane do rejestru źródeł oraz mapowane do istniejących punktów, zanim zostanie dodany kolejny etap.
+10. Wszystkie nowe pliki, dokumenty, repozytoria i materiały rozmów będą dopisywane do rejestru źródeł oraz mapowane do istniejących punktów, zanim zostanie dodany kolejny etap.
 
 
 
