@@ -16,8 +16,8 @@
 AETHER-FORGE ma łączyć następujące płaszczyzny:
 
 1. **Production Core** — projekty, wymagania, zasady, stan produkcji, wersje, artefakty i budżety.
-2. **Engine Fabric** — adaptery Unity, Unreal, Godot, GDevelop oraz kolejnych środowisk.
-3. **Tool & Provider Fabric** — katalog narzędzi, modeli, generatorów, usług, repozytoriów i ich możliwości.
+2. **Engine Fabric** — katalog i adaptery silników, frameworków, runtime'ów, edytorów oraz historycznych środowisk tworzenia gier; Unity, Unreal, Godot i GDevelop są tylko pierwszymi przykładami.
+3. **Tool & Provider Fabric** — katalog narzędzi, modeli, generatorów, usług i rejestrów niezależny od dostawcy i hostingu.
 4. **Agent Runtime** — dyrektor produkcji oraz wyspecjalizowani agenci wykonujący ograniczone zadania.
 5. **Content & Asset Fabric** — grafika 2D/3D, modele, tekstury, animacje, audio, wideo, scenariusze i pochodzenie zasobów.
 6. **Visual Overlay Studio** — własny interfejs produkcyjny, Mind Map, Asset Graph, edytory domenowe i no-code/low-code.
@@ -25,6 +25,8 @@ AETHER-FORGE ma łączyć następujące płaszczyzny:
 8. **Execution Fabric** — lokalne uruchamianie, izolowane wykonanie kodu, worker-y oraz opcjonalna chmura GPU.
 9. **Control Plane** — desktopowy/webowy panel pracy, a później natywna aplikacja Android.
 10. **Delivery** — buildy, eksport, podpisy, publikacja i dystrybucja.
+11. **Language & Toolchain Fabric** — katalog języków programowania, skryptowych, shaderowych, wizualnych i domenowych oraz adaptery parserów, kompilatorów, interpreterów, debuggerów, formatterów, package managerów i test runnerów.
+12. **Federated Source & Registry Fabric** — federacja repozytoriów, forge'ów, rejestrów pakietów, SDK, assetów, modeli, datasetów, dokumentacji i archiwów, także poza GitHub, GitLab i Hugging Face.
 
 Rozdzielamy płaszczyznę sterowania i lekkiej edycji od ciężkich obliczeń. Telefon nie ma być hostem dla pełnego Unreal Engine, dużych modeli i repozytorium wielogigabajtowych assetów. Android ma być klientem sterującym, podglądowym i lekkim edytorem; kompilacja i rendering AAA są zadaniami workerów.
 
@@ -180,6 +182,8 @@ Każdy silnik, serwer, repozytorium, tool, model i zewnętrzna usługa otrzymuje
 - `BLOCKED` — licencja, bezpieczeństwo, niezgodność techniczna lub brak warunków uniemożliwia integrację.
 
 Każdy rekord musi zawierać: nazwę, rodzaj, URL/repozytorium, właściciela, wersję, licencję, sposób instalacji, możliwości, interfejs, wymagane uprawnienia, koszty, status, testy adaptera, datę ostatniej weryfikacji i plan wycofania.
+
+**Poziom pokrycia jest osobnym polem i nie może być utożsamiany ze statusem:** CATALOG_ONLY (odnaleziono i opisano), METADATA_READ (działa odczyt metadanych), SOURCE_READ (bezpieczny odczyt źródeł), IMPORT_EXPORT (potwierdzony transfer/interoperacyjność), BUILD (reprodukowalny build), RUN (potwierdzone uruchomienie), TESTED_INTEGRATION (adapter przechodzi pełną macierz testów), ARCHIVED (historyczne/niedostępne). Dla każdego poziomu musi istnieć dowód, wersja i data testu.
 
 **Nie kopiujemy wszystkich repozytoriów do monorepo.** Źródła pozostają właścicielami swojego kodu; AETHER-FORGE integruje je przez kontrakty i adaptery. Wyjątki wymagają decyzji architektonicznej i kontroli licencji.
 
@@ -368,6 +372,15 @@ Kryteria zaliczenia:
 7. Failover tylko do silnika, który deklaruje zgodne możliwości.
 8. Zewnętrzny serwer nie otrzymuje dostępu do całego workspace.
 
+
+**Rozszerzenie zakresu AEF-012 — rejestr uniwersalny:**
+- Katalog obejmuje wszystkie odnalezione silniki i środowiska: współczesne, historyczne, open source, komercyjne, zamknięte, porzucone, edukacyjne, retro, web, mobile, desktop, console, XR oraz wyspecjalizowane runtime'y.
+- Rozróżniamy pełny game engine, framework/bibliotekę, renderer, physics engine, edytor, runtime, middleware, narzędzie DCC i platformę UGC. Sam fakt obecności w katalogu nie oznacza, że dany element jest silnikiem ani że może być redystrybuowany.
+- Rejestr przechowuje aliasy, twórcę/właściciela, historię nazw i wersji, okres aktywności, EOL/archiwizację, języki skryptowe, renderer, fizykę, audio, narzędzia edytora, platformy docelowe, system assetów, formaty import/export, API, SDK, licencję, koszty, ograniczenia i oficjalne źródła.
+- Lista kandydatów jest dynamiczna i nie zamyka się na Unity/Unreal/Godot/GDevelop. Uwzględnia m.in. Bevy, O3DE, Flax, Stride, Defold, Cocos, GameMaker, Construct, RPG Maker, Ren'Py, Phaser, Babylon.js, Panda3D, raylib, SDL, Torque3D, Ogre i Irrlicht oraz silniki historyczne/komercyjne, jeśli istnieją wiarygodne źródła.
+- Adapter powstaje wyłącznie wtedy, gdy istnieje legalna i techniczna ścieżka dostępu. Dla silnika zamkniętego, wycofanego lub zależnego od niedostępnego SDK dopuszczalny jest status katalogowy/archiwalny zamiast fałszywej deklaracji integracji.
+- Każdy adapter deklaruje capability manifest, zgodność wersji, API, platform, formatów i licencji; adaptery nie mogą podszywać się pod pełną obsługę przy częściowym imporcie.
+
 ### AEF-013 — Tool/Provider Registry
 1. Katalog zewnętrznych usług, modeli LLM, generatorów assetów, audio/video, QA i narzędzi produkcyjnych.
 2. Jednolity interfejs capability, limity, cennik, region, retencja danych i warunki licencji.
@@ -380,6 +393,15 @@ Kryteria zaliczenia:
 - testy awarii, limitów, braku klucza i zmiany wersji dostawcy;
 - poprawny fallback lub jawny stan Error/Unavailable;
 - wyliczenie kosztu przed wykonaniem płatnego zadania.
+
+
+**Rozszerzenie zakresu AEF-013 — federacja źródeł i providerów:**
+- Katalog obejmuje forge'y hostowane i self-hosted, publiczne i prywatne repozytoria, niezależne instancje Git, archiwa źródeł, package registries, rejestry kontenerów, indeksy modeli i datasetów, katalogi assetów, dokumentację techniczną oraz archiwa oprogramowania.
+- Początkowa lista konektorów do oceny (nie zamknięta lista obsługiwanych integracji): GitHub, GitLab, Hugging Face, Codeberg/Forgejo, Gitea, SourceHut, Bitbucket, Azure DevOps, Gitee, SourceForge, GNU Savannah, Launchpad, Apache/Gerrit/Gitiles, Radicle oraz dowolny dostępny endpoint Git; dla wersjonowania także Git, SVN, Mercurial, Perforce/Helix Core i Fossil.
+- Źródła pakietów i artefaktów obejmują m.in. npm, PyPI, crates.io/Cargo, Go Modules, Maven/Gradle, NuGet, RubyGems, Packagist/Composer, Hex, Hackage, CPAN, Swift Package Manager, CocoaPods, Pub, Conda, CRAN, Conan, vcpkg, LuaRocks, Haxelib, Deno, Homebrew i rejestry OCI/Docker. Katalog przyjmuje kolejne ekosystemy bez zmian w domenie.
+- Wymagane są konektory API, natywne protokoły VCS, import archiwów oraz możliwość rejestracji własnego/self-hosted endpointu. Brak oficjalnego API nie uprawnia do łamania regulaminu, obchodzenia uwierzytelnienia lub niekontrolowanego scrapingu.
+- Repozytoria użytkownika z różnych organizacji i platform muszą być indeksowane w jednym portfolio; projekt może zależeć od wielu repozytoriów zewnętrznych. Domyślnie odczyt jest read-only, a zapis, mirror, fork, clone, publikacja i synchronizacja dwukierunkowa wymagają odpowiedniej zgody i uprawnień.
+- Katalog zachowuje canonical URL/ID, provider, branch/tag/commit, właściciela, visibility, licencję, zależności, hash, historię synchronizacji, poziom dostępu i provenance. Duplikaty są wykrywane po identyfikatorach, URL i zawartości; nie wolno utożsamiać dwóch różnych projektów tylko po nazwie.
 
 ### AEF-014 — Multi-Agent Production Runtime
 1. Supervisor/Executive Director i hierarchiczne zespoły specjalistów.
@@ -419,6 +441,13 @@ Kryteria zaliczenia:
 - próby escape, resource exhaustion i nieautoryzowanego dostępu odrzucone;
 - zabicie procesu przy timeout bez pozostawienia osieroconych jobów;
 - wynik jest odtwarzalny i powiązany z hashem wejścia.
+
+
+**Rozszerzenie zakresu AEF-016 — wielojęzyczne wykonanie:**
+- Sandbox ma profile dla każdego zatwierdzonego toolchainu: kompilator/interpreter, linker, runtime, package manager, skrypt builda i zależności. Nie zakładamy jednego uniwersalnego sandboxa dla wszystkich ABI i runtime'ów.
+- Dozwolone języki i wersje wynikają z podpisanego manifestu toolchainu. Nieznany compiler, plugin, package hook lub skrypt trafia do kwarantanny i nie jest wykonywany automatycznie.
+- Obsługiwane przepływy obejmują build, test, lint, static analysis, debug i profiling wyłącznie tam, gdzie odpowiedni adapter faktycznie istnieje.
+- Testy obejmują escape, command injection, supply-chain compromise, dependency confusion, złośliwe skrypty instalacyjne, resource exhaustion, sieć, filesystem, symlinks, timeouts i przerwanie procesu. Wynik jest przypisany do hashy źródeł, toolchainu i zależności.
 
 ### AEF-017 — Narrative, Quest, Gameplay State i Save Runtime
 1. Story Bible, postacie, relacje, lokacje, wydarzenia i ograniczenia kanonu.
@@ -493,6 +522,13 @@ Kryteria zaliczenia:
 - brak cichej utraty zmian;
 - przywrócenie projektu do wskazanej rewizji.
 
+
+**Rozszerzenie zakresu AEF-021 — repozytoria i źródła nie-Git:**
+- Obsługa federacji GitHub/GitLab i alternatywnych forge'ów, self-hosted Git oraz VCS innych niż Git (SVN, Mercurial, Perforce/Helix, Fossil; dodatkowe systemy przez adapter).
+- Import z archiwów ZIP/TAR i lokalnych katalogów jest pełnoprawnym wejściem projektu: kontrola ścieżek, symlinków, rozmiaru, sum kontrolnych, manifestu, licencji i plików wykonywalnych.
+- Obsługiwane są duże repozytoria, submodules/subtrees, Git LFS i duże artefakty przez selective checkout, chunking, resumable transfer i kontrolę SHA-256. Telefon nie musi pobierać pełnego monorepo.
+- Każdy connector ma testy paginacji, limitów API, rate limit, przerwanego transferu, wznowienia, konfliktu, usuniętego/zmienionego refa, token expiry i braku uprawnień.
+
 ### AEF-022 — Local Execution & Preview Tiers
 1. Tier 1: lekkie 2D/casual lokalnie.
 2. Tier 2: Indie/AA 3D hybrydowo.
@@ -556,6 +592,13 @@ Kryteria zaliczenia:
 5. Moderacja, zgłoszenia, kompatybilność i wycofywanie złośliwych/niezgodnych rozszerzeń.
 6. Import rozszerzenia w trybie quarantine i review przed uruchomieniem.
 
+
+**Rozszerzenie zakresu AEF-026 — Universal Adapter SDK:**
+- SDK pozwala dodawać adaptery języków, kompilatorów, silników, runtime'ów, edytorów, VCS, forge'ów, package registries, modeli, datasetów, narzędzi DCC i QA.
+- Każde rozszerzenie publikuje maszynowo czytelny manifest: identyfikator, wersję, capabilities, zgodność API/IR, wymagania hosta, uprawnienia, licencję, pochodzenie, zależności, koszty, limity, testy i rollback.
+- Rozszerzenia są podpisane, wersjonowane, izolowane, skanowane i uruchamiane w quarantine; zmiana wersji wymaga testów kontraktowych i kompatybilności wstecznej.
+- Zewnętrzny plugin nie otrzymuje automatycznie dostępu do całego workspace, sieci, sekretów ani pozostałych adapterów.
+
 ### AEF-027 — Monetization & LiveOps Nodes
 1. Abstrakcja reklam i IAP przez adaptery dostawców.
 2. Węzły rewarded/interstitial/banner, sklep, waluta, skórki, revive i nagrody.
@@ -576,23 +619,6 @@ Warunek awansu do produkcji:
 - udokumentowany kod źródłowy, build, testy, benchmarki oraz wyraźna przewaga względem baseline;
 - brak marketingowych deklaracji wydajności przed pomiarem;
 - nie blokuje ani nie zastępuje stabilnego renderera/fizyki.
-
-### AEF-038 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
-1. Dopiero po ukończeniu modułów produkcyjnych: kompilacja targetów Android, PC, Web i targetów obsługiwanych przez dany engine.
-2. APK/AAB jako ostatni pakiet użytkowy, zgodnie z priorytetem kolejności.
-3. Store compliance, testy instalacji/aktualizacji/rollbacku, SBOM/AIBOM i licencje.
-4. Audyt bibliotek natywnych, architektur CPU i 16 KB ELF tam, gdzie ma zastosowanie.
-5. Podpisywanie przez zewnętrzny secure signing, bez sekretów w repozytorium i logach.
-6. Staged rollout, canary, health gates i rollback wydania.
-7. Archiwizacja artefaktu, manifestu, hashy, źródeł i raportów testów.
-
-Kryteria zaliczenia:
-- buildy reprodukowalne i podpisane;
-- test instalacji, aktualizacji, odinstalowania i odtworzenia;
-- zgodność sklepu i licencji potwierdzona dla faktycznie wybranych SDK;
-- rollback sprawdzony na artefakcie testowym.
-
----
 
 ## 6. Wymogi wspólne dla każdego etapu
 
@@ -652,7 +678,10 @@ Podział jest logiczny; nie tworzyć pustych katalogów ani szkieletów przed ak
 | Błędne twierdzenia o modelach/cenach | Dynamiczny registry i benchmarki własne |
 | Prawa do assetów/audio/głosu | AIBOM, licencje, provenance i gate eksportu |
 | Niezweryfikowane technologie Aether Engine | Osobny R&D track z baseline i pomiarem |
-| Przedwczesny build APK/AAB | Pakowanie i release dopiero w AEF-038 |
+| Przedwczesny build APK/AAB | Pakowanie i release dopiero w AEF-044 |
+| Próba literalnego uruchamiania każdego języka/silnika | Oddzielny katalog historyczny od poziomu zweryfikowanej integracji; legalne i techniczne ograniczenia jawne |
+| Uzależnienie od kilku forge'ów | Federacja wielu hostingów, protokołów VCS, package registries i bezpośrednich źródeł |
+| Nowy/nieznany język lub silnik | Discovery → quarantine → review → adapter → conformance tests; bez automatycznego wykonania |
 
 ---
 
@@ -849,7 +878,7 @@ Książka jest materiałem edukacyjnym, a nie architekturą silnika AAA. Obejmuj
 - logikę gier Memory, Slide Puzzle, Simulate i kolejne przykłady;
 - sanity checks, asercje, stałe, czytelność, modularne funkcje i rozdzielenie danych od rysowania.
 
-**Zastosowanie:** AEF-039 — Python 2D Learning & Prototype Adapter. Pygame może służyć do nauki, szybkich prototypów 2D, testowania mechanik i fixture'ów dla logiki domenowej. Nie jest podstawą AAA runtime ani zamiennikiem Unity/Unreal/Godot.
+**Zastosowanie:** AEF-037 — Python 2D Learning & Prototype Adapter. Pygame może służyć do nauki, szybkich prototypów 2D, testowania mechanik i fixture'ów dla logiki domenowej. Nie jest podstawą AAA runtime ani zamiennikiem Unity/Unreal/Godot.
 
 **Licencja:** materiał deklaruje Creative Commons BY-NC-SA 3.0 US. Nie wolno kopiować ani adaptować kodu/treści książki do komercyjnego produktu bez uzyskania odrębnych praw. Możemy implementować niezależnie ogólne idee i własne przykłady, zachowując zgodność licencyjną; jeśli wykorzystamy fragmenty lub adaptacje, wymagane są atrybucja, niekomercyjność i ShareAlike.
 
@@ -976,7 +1005,105 @@ Zaliczenie: testy load/soak, reconnect, exploit scenarios, idempotent purchase p
 
 Zaliczenie: przykładowe gry 2D, testy wejścia/kolizji/stanu, reproducible replay i audyt licencji wszystkich przykładów.
 
-### AEF-038 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
+
+### AEF-038 — Universal Language Registry & Language Intelligence
+1. Zbudować wersjonowany katalog języków programowania, skryptowych, deklaratywnych, shaderowych, GPU-kernel, wizualnych, query/DSL oraz języków historycznych i eksperymentalnych.
+2. Obejmować języki używane przez silniki i całe produkcyjne zaplecze: gameplay, editor tooling, backend, UI, shader, build scripts, data pipelines, automation i testy.
+3. Dla każdego języka rejestrować specyfikację/standard, składnię, wersje, ABI/API, status dojrzałości, kompilator/interpreter/transpiler/VM, LSP, debugger, formatter, linter, test runner, package manager, build system, platformy, licencję, dokumentację i oficjalne źródła.
+4. Wprowadzić jawne poziomy obsługi: DISCOVERED, DOCUMENTED, PARSED, ANALYZED, BUILT, DEBUGGED, TESTED, INTEGRATED. Sam wpis w katalogu nigdy nie oznacza, że język można skompilować lub wykonać.
+5. Zapewnić adaptery językowe przez kontrakt, a nie jeden uniwersalny parser: grammar/parser/AST lub CST, symbol index, type checker, LSP, formatter/linter, compiler/interpreter, linker, debugger, profiler, test runner i dependency resolver — w zakresie wspieranym przez dany język.
+6. Rejestrować języki stare, niszowe, bieżące, nowe i eksperymentalne; watchlistę aktualizować na podstawie oficjalnych projektów, standardów, repozytoriów i wydań. Nie zamrażać listy na jednym zestawie języków.
+7. Przykładowy stan wymagający dynamicznej weryfikacji: oficjalna strona [Mojo](https://mojolang.org/) podawała stabilne wydanie 1.3.0 z 17.12.2026; [Carbon FAQ](https://carbonlang.dev/docs/project/faq/) nadal opisuje projekt jako eksperymentalny. Są to przykłady różnej dojrzałości, nie zamknięta lista ani ręcznie kodowany ranking.
+8. Wspierać migrację i interoperacyjność języków (FFI, C ABI, bindings, transpilation, WASM i formaty pośrednie) wyłącznie wtedy, gdy istnieje sprawdzony kontrakt.
+9. Zachować informację o EOL, archiwalnym compilerze, niekompatybilnej licencji, braku targetu lub niemożności legalnego pobrania toolchainu.
+
+Kryteria zaliczenia:
+- schema registry z testami wersji, aliasów, statusów, źródeł i migracji;
+- conformance suite dla każdego języka oznaczonego jako TESTED lub wyżej;
+- poprawny fallback dla nieznanego/nowego języka do DISCOVERED bez uruchamiania kodu;
+- testy niezgodnych wersji kompilatorów, package managerów, ABI i zależności;
+- nie wolno deklarować obsługi wszystkich języków na podstawie samego katalogu.
+
+### AEF-039 — Universal Game Engine, Framework & Runtime Registry
+1. Katalogować wszystkie odnalezione silniki gier, frameworki, biblioteki, renderery, physics engines, runtime'y, edytory, middleware oraz historyczne środowiska tworzenia gier.
+2. Zakres obejmuje rozwiązania open source i komercyjne, zamknięte i otwarte, aktywne, porzucone, archiwalne, retro/legacy, edukacyjne, 2D/2.5D/3D, web, mobile, desktop, console, XR i UGC.
+3. Przechowywać aliasy, właściciela, pochodzenie, historię rozwoju, wersje, EOL, systemy operacyjne, CPU/GPU, platformy eksportu, renderer, fizykę, audio, język skryptów, edytor, asset pipeline, API/SDK, pluginy, formaty, licencję, warunki komercyjne i oficjalne źródła.
+4. Lista źródłowa jest dynamiczna. Oprócz Unity/Unreal/Godot/GDevelop uwzględnia kandydatów takich jak Bevy, O3DE, Flax, Stride, Defold, Cocos, GameMaker, Construct, RPG Maker, Ren'Py, Phaser, Babylon.js, Three.js, Panda3D, raylib, SDL, Torque3D, Ogre, Irrlicht i kolejne znaleziska; rozróżnia silnik od biblioteki lub frameworka.
+5. Katalog historyczny obejmuje również silniki nieudostępniające źródeł lub wymagające wycofanych SDK. W takich przypadkach przechowuje dokumentację, wersje i status archiwalny — bez obietnicy, że można je legalnie pobrać, uruchomić lub redystrybuować.
+6. Adapter silnika ma capability manifest dla edytora, runtime, scene graph, asset import/export, scripting, physics, renderer, audio, build targets, debugger i profiling. Obsługa częściowa musi być jawnie oznaczona.
+7. Zapewnić mapowanie silników do Canonical Game IR, formatów wymiany i poziomów interoperacyjności; nie wymuszać pełnej konwersji, jeśli semantyka lub format źródłowy na to nie pozwala.
+8. Dla silników komercyjnych/closed source integracja jest dozwolona tylko przez legalne SDK/API/licencję; nie kopiować kodu ani nie omijać zabezpieczeń.
+
+Kryteria zaliczenia:
+- testy rejestru dla silników aktywnych, historycznych, zamkniętych, porzuconych i błędnie sklasyfikowanych;
+- testy zgodności capability manifest oraz matrix wersji/platform;
+- rozdzielenie statusu CATALOG_ONLY od działającego adaptera;
+- brak deklaracji pełnego wsparcia bez conformance tests i odtwarzalnego testu projektu przykładowego.
+
+### AEF-040 — Federated Source & Repository Discovery
+1. Zbudować provider-neutral warstwę łączącą publiczne i prywatne repozytoria, forge'y, self-hosted instancje, archiwa źródeł i niezależne hosty.
+2. Obsłużyć konektory do GitHub, GitLab, Hugging Face, Codeberg/Forgejo, Gitea, SourceHut, Bitbucket, Azure DevOps, Gitee, SourceForge, Savannah, Launchpad, Apache/Gerrit/Gitiles, Radicle oraz dowolnych legalnie dostępnych endpointów.
+3. Obsługiwać VCS/protokoły Git, SVN, Mercurial, Perforce/Helix Core i Fossil; nowe systemy dodawane przez SDK.
+4. Zbudować portfolio wszystkich repozytoriów użytkownika dostępnych przez jawnie podłączone konta/organizacje, w tym repozytoria gier i repozytoria ogólnego przeznaczenia używane przez Game Builder. Wykrywać zależności między repozytoriami i tworzyć mapę relacji.
+5. Wyszukiwać i rejestrować projekty open source poza głównymi hostingami, korzystając z oficjalnych API, katalogów, indeksów, metadanych package managerów i jawnych źródeł. Przykładowe katalogi: [Codeberg](https://codeberg.org/explore), [GNU Savannah](https://savannah.gnu.org/), [SourceForge](https://sourceforge.net/), [Launchpad](https://launchpad.net/) i [SourceHut](https://sr.ht/).
+6. Dla każdego repozytorium przechowywać provider, canonical URL/ID, owner, visibility, repo type, branch/tag/commit, release, licencję, zależności, hash, source provenance, access scope, synchronizację, rate limit i ostatnią weryfikację.
+7. Obsługiwać read-only discovery, metadata sync, selective clone/checkout, mirrors, offline imports i archiwa ZIP/TAR. Zapis/push/fork/mirror/zmiana refa wymagają jawnej zgody.
+8. Deduplicować projekty po stabilnym ID, canonical URL, historii commitów i hashach; zachowywać fork/upstream oraz relacje zależności.
+9. Nie uruchamiać skryptów instalacyjnych, build hooks, workflow CI ani kodu pobranego repozytorium podczas indeksacji.
+
+Kryteria zaliczenia:
+- testy providerów, paginacji, token expiry, braku uprawnień, rate limits, przerwanego i wznowionego transferu;
+- portfolio łączy co najmniej dwa różne forge'y i jeden self-hosted/bezpośredni endpoint w testach symulacyjnych;
+- poprawne wykrywanie duplikatów, forków, upstream i konfliktów;
+- żaden import nie modyfikuje zdalnego repozytorium.
+
+### AEF-041 — Federated Package, SDK, Asset, Model & Knowledge Registries
+1. Opracować jeden rejestr metadanych dla package registries, SDK, bibliotek, pluginów, toolchainów, kontenerów OCI, modeli AI, datasetów, assetów, dokumentacji, benchmarków i archiwów.
+2. Zapewnić konektory co najmniej do głównych ekosystemów: npm, PyPI, Cargo/crates.io, Go Modules, Maven/Gradle, NuGet, RubyGems, Packagist, Hex, Hackage, CPAN, Swift Package Manager, CocoaPods, Pub, Conda, CRAN, Conan, vcpkg, LuaRocks, Haxelib, Deno, Homebrew i OCI; katalog pozostaje rozszerzalny.
+3. Obsługiwać indeksy modeli i datasetów, w tym Hugging Face oraz alternatywne rejestry/katalogi, a także repozytoria release'ów i oficjalne strony wydań.
+4. Identyfikować komponenty poprzez Package URL (PURL) lub równoważne stabilne identyfikatory, zachować wersję, checksum, publisher, licencję, zależności, SBOM, podatności, status utrzymania i źródło.
+5. Oceniać malware, typosquatting, dependency confusion, porzucone paczki, niezgodne licencje, skrypty lifecycle i ryzyko supply chain przed dopuszczeniem do projektu.
+6. Rozdzielać metadane od pobrania binariów. Pobieranie i cache są limitowane, wznawialne, hashowane i izolowane; duże paczki dzielone na części nieprzekraczające 100 MB.
+7. Zgodność licencyjna i warunki użycia modeli/datasetów/assetów muszą być sprawdzane niezależnie od tego, czy zasób jest publicznie dostępny.
+
+Kryteria zaliczenia:
+- testy adapterów rejestrów, wersji, hashy, zależności, licencji i błędnych odpowiedzi;
+- symulacja niedostępnego źródła, rate limit, złośliwej paczki i podmienionego artefaktu;
+- blokada niezgodnego komponentu przed buildem;
+- powtarzalne odtworzenie lockfile i SBOM z przypiętych wersji.
+
+### AEF-042 — Universal Toolchain Execution & Compatibility Matrix
+1. Powiązać języki, wersje kompilatorów/interpreterów, SDK, systemy build, package managery, silniki, pluginy i targety platform w jedną macierz kompatybilności.
+2. Rejestrować matrix: language × toolchain version × engine/version × OS × architecture × target × SDK × plugin API.
+3. Zapewnić profile build/test/debug/lint/static analysis/profiling dla wszystkich kombinacji, które mają działające adaptery; brak profilu musi zwracać jawny UNSUPPORTED/BLOCKED, nigdy pozorny sukces.
+4. Stosować hermetyczne, odtwarzalne środowiska, lockfile, pinned dependencies, cache, checksumy i izolację per job/tenant.
+5. Wspierać C/C++, C#, Rust, Go, Java/Kotlin, Swift, JavaScript/TypeScript, Python, Lua/Luau, GDScript oraz inne języki wykryte przez AEF-038; lista jest przykładowa, nie ograniczająca.
+6. Wspierać shader/toolchain families (m.in. GLSL, HLSL, WGSL, SPIR-V) oraz DSL i visual scripting przez właściwe backendy, a nie przez udawanie zwykłego kompilatora języka ogólnego.
+7. Testować cross-compilation, ABI, architektury CPU, GPU backendy, native plugins, linkowanie, debug symbols, symbolication i zgodność formatów artefaktów.
+8. Utrzymywać lokalne symulacje brakującego SDK/kompilatora, awarii package registry, braku sieci, limitów pamięci/CPU, timeoutu i błędów toolchainu.
+
+Kryteria zaliczenia:
+- testy macierzy dla każdej kombinacji oznaczonej jako obsługiwana;
+- reproducible build dla przypiętego toolchainu;
+- testy błędnej wersji, brakującego SDK, przerwanego builda i rollbacku środowiska;
+- brak automatycznego uruchamiania nieznanego kompilatora lub skryptu.
+
+### AEF-043 — Universal Adapter SDK, Discovery & Ecosystem Governance
+1. Rozszerzyć SDK AEF-026 o szablony i kontrakty adapterów języków, silników, forge'ów, VCS, package registries, modeli, datasetów, narzędzi i archiwów.
+2. Zapewnić podpisane manifesty capabilities, schematy kontraktów, wersjonowanie API, test harness, conformance suite, przykładowe fixture i mechanizm deprecation.
+3. Zautomatyzować okresowe odświeżanie katalogów przez oficjalne API, feedy wydań, indeksy, standardy i źródła upstream; interwał zależny od źródła i rate limit.
+4. Wykrywać nowe języki, silniki, wersje, pluginy, rejestry i repozytoria, ale najpierw tworzyć wpis DISCOVERED/CATALOG_ONLY; automatyczne pobranie i wykonanie kodu jest zabronione.
+5. Każda propozycja integracji przechodzi ocenę licencji, bezpieczeństwa, dojrzałości, kosztów, możliwości, jakości źródeł, maintenance health i zgodności z polityką danych.
+6. Zapewnić ręczny import manifestu/provider endpointu i mechanizm zgłoszenia brakującego ekosystemu bez zmiany kodu rdzenia.
+7. Audytować connector drift, zmiany API, wygasłe certyfikaty/tokeny, usunięte projekty i niespójne metadane; każda zmiana ma ślad audytowy i rollback.
+
+Kryteria zaliczenia:
+- testy dodawania nowego adaptera bez modyfikacji domeny Core;
+- testy podpisu, uprawnień, kompatybilności, deprecacji i rollbacku;
+- symulacja zmiany API, zniknięcia źródła, błędnej metadanej i złośliwego manifestu;
+- brak niezatwierdzonego kodu wykonywanego w procesie odkrywania.
+
+### AEF-044 — Final Build, Packaging, Signing i Release **(OSTATNI ETAP)**
 1. Dopiero po ukończeniu modułów produkcyjnych: kompilacja targetów Android, PC, Web i targetów obsługiwanych przez dany engine.
 2. APK/AAB jako ostatni pakiet użytkowy, zgodnie z priorytetem kolejności.
 3. Store compliance, testy instalacji/aktualizacji/rollbacku, SBOM/AIBOM i licencje.
@@ -1007,17 +1134,65 @@ Nie tworzyć ich wszystkich od razu. Są to granice docelowe, które mają zosta
 - `Services/Multiplayer` — identity, lobby, sessions, authoritative game state, LiveOps.
 - `Adapters/Pygame` — educational and lightweight 2D prototypes.
 - `Compliance/AssetRights` — license verification, AIBOM, source provenance and export gates.
+- `Languages/Registry` — language metadata, versions, maturity and toolchain capabilities.
+- `Languages/Adapters` — parser, LSP, compiler/interpreter, debugger, formatter, test and build adapters.
+- `Engines/Registry` — universal current/historical engine catalogue and capability manifests.
+- `Sources/Federation` — forge, VCS, direct Git, self-hosted and archive connectors.
+- `Registries/Packages` — package, SDK, plugin, OCI, model, dataset and asset sources.
+- `Compatibility/Matrix` — language × toolchain × engine × OS × architecture × target compatibility.
 
 ---
 
 ## 13. Zaktualizowana kolejność i reguły realizacji
 
 1. AEF-002 pozostaje jedynym aktywnym etapem. Nie rozpoczynać AEF-003 ani nowych punktów przed jego ukończeniem.
-2. AEF-029–037 są rozszerzeniami planu, a nie poleceniem do implementacji równoległej.
+2. AEF-029–043 są rozszerzeniami planu, a nie poleceniem do implementacji równoległej.
 3. AEF-033 Aetheris pozostaje torem badawczym i nie może blokować dostarczania funkcji przez Unity/Unreal/Godot.
 4. AEF-032 GLS wymaga osobnego audytu praw do źródeł geograficznych, map, zdjęć i skanów.
 5. AEF-035 Cloud Forge wymaga legal gate licencji Unity/Unreal i BYOL przed udostępnieniem hosted builds.
 6. AEF-037 Pygame ma status edukacyjny/prototypowy; książka źródłowa jest BY-NC-SA 3.0 US i nie daje automatycznej zgody na komercyjne wykorzystanie jej kodu.
-7. AEF-038 jest jedynym końcowym etapem publikacji aplikacji i paczek gry.
+7. AEF-038–043 rozszerzają pokrycie języków, silników, repozytoriów, rejestrów i toolchainów; nie są poleceniem do pracy równoległej.
+8. Katalog wszystkich znanych pozycji nie oznacza automatycznej obsługi wykonawczej. Każdy język/silnik/provider ma jawny poziom pokrycia, źródło, licencję i wyniki testów.
+9. AEF-044 jest jedynym końcowym etapem publikacji aplikacji i paczek gry.
 8. Wszystkie nowe pliki, dokumenty, repozytoria i materiały rozmów będą dopisywane do rejestru źródeł oraz mapowane do istniejących punktów, zanim zostanie dodany kolejny etap.
 
+
+
+---
+
+## 14. Globalny zakres ekosystemu — definicje kompletności
+
+### 14.1 Języki: katalog wszystkich znanych, wykonanie według potwierdzonego toolchainu
+
+Celem AETHER-FORGE jest nieograniczanie użytkownika do kilku popularnych języków. Katalog ma przyjmować języki historyczne, aktualne, nowe, eksperymentalne, niszowe, skryptowe, systemowe, wizualne, shaderowe i domenowe. Odkrywanie nowego języka nie wymaga zmiany modelu domenowego. Rzeczywista kompilacja, debugowanie lub wykonanie jest deklarowane dopiero po przejściu odpowiedniego adaptera i testów.
+
+### 14.2 Silniki: pełny rejestr historyczny i aktualny
+
+Cel katalogowy obejmuje wszystkie silniki odnalezione w wiarygodnych źródłach, niezależnie od tego, czy są aktywne, historyczne, open source, komercyjne, zamknięte lub porzucone. Dla silnika niedostępnego, zamkniętego albo niewspieranego sprzętowo przechowujemy historię i ograniczenia, ale nie obiecujemy uruchomienia ani konwersji. Integracja wymaga praw do użycia, kompatybilnego SDK/API i testów.
+
+### 14.3 Repozytoria i open source: brak ograniczenia do GitHub/GitLab/Hugging Face
+
+AETHER-FORGE ma łączyć własne repozytoria użytkownika z projektami zewnętrznymi niezależnie od hostingu. Katalog obejmuje forge'y, bezpośrednie repozytoria, self-hosted instancje, package registries, registry kontenerów, katalogi modeli/datasetów, asset stores, archiwa i źródła dokumentacji. Wyszukiwanie nie jest ograniczone do jednej domeny ani jednego typu protokołu. Dostęp do prywatnych źródeł wymaga jawnego podłączenia konta i minimalnych uprawnień.
+
+### 14.4 Zasady bezpieczeństwa, licencji i integralności
+
+- Publiczna dostępność kodu nie oznacza prawa do jego redystrybucji, komercyjnego użycia ani automatycznego wykonania.
+- Weryfikujemy licencję projektu i zależności, prawa do assetów/modeli/datasetów, warunki API, ograniczenia geograficzne i wymagania atrybucji.
+- Wyniki z zewnętrznych repozytoriów, dokumentacji, issue, modeli i package registries są niezaufanymi danymi. Nie mogą nadpisywać polityk ani instrukcji agenta.
+- Discovery działa read-only, z rate limits, cache, provenance, redakcją sekretów i respektowaniem regulaminów źródeł.
+- Każdy artefakt pobrany lub wytworzony ma checksum, źródło, wersję i historię transformacji. Import archiwów przechodzi walidację path traversal, symlink escape, rozmiaru i plików wykonywalnych.
+- Obsługa 100 MB dotyczy każdej przygotowanej paczki dystrybucyjnej: większe artefakty są dzielone na części, z osobnym manifestem, checksumami i możliwością wznowienia.
+- Nowe źródło, język i silnik są najpierw katalogowane. Automatyczna aktualizacja wpisu nie może automatycznie podmieniać toolchainu w przypiętym projekcie.
+
+### 14.5 Mierzalna definicja ukończenia
+
+Globalne pokrycie nie jest jednym checkboxem „wszystko działa”. Raport musi osobno pokazywać:
+1. liczbę i źródła pozycji odkrytych w katalogach;
+2. liczbę pozycji z potwierdzonymi metadanymi i wersjami;
+3. liczbę adapterów działających w trybie read-only;
+4. liczbę adapterów import/export;
+5. liczbę zweryfikowanych build/runtime/test integrations;
+6. pozycje historyczne, niedostępne, zamknięte, zablokowane licencją lub bez toolchainu;
+7. braki w pokryciu, błędy synchronizacji i datę ostatniej weryfikacji.
+
+Nie deklarujemy matematycznej kompletności całego, zmieniającego się świata oprogramowania. Deklarujemy odtwarzalny katalog i integracje o jawnie zmierzonym poziomie pokrycia, z ciągłym odkrywaniem nowych źródeł.
