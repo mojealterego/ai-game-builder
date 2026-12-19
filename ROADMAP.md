@@ -1268,3 +1268,67 @@ Globalne pokrycie nie jest jednym checkboxem „wszystko działa”. Raport musi
 7. braki w pokryciu, błędy synchronizacji i datę ostatniej weryfikacji.
 
 Nie deklarujemy matematycznej kompletności całego, zmieniającego się świata oprogramowania. Deklarujemy odtwarzalny katalog i integracje o jawnie zmierzonym poziomie pokrycia, z ciągłym odkrywaniem nowych źródeł.
+
+### 14.6 Rozszerzony katalog silników, frameworków i środowisk — poza Unity i Unreal
+
+Poprzednia lista Unity/Unreal/Godot/GDevelop była zbyt wąska. Poniższe pozycje są obowiązkowymi kandydatami do odkrycia i audytu w AEF-039. Lista jest wielokategorialna; nazwy nie oznaczają gotowych adapterów ani gwarancji kompatybilności. Nie wolno pomijać silników tylko dlatego, że są niszowe, regionalne, historyczne, komercyjne, zamknięte lub nie są hostowane na GitHub.
+
+**A. Silniki ogólnego przeznaczenia 2D/3D i produkcyjne**
+- Unity; Unreal Engine; Godot; Cocos Creator / Cocos2d-x; Defold; O3DE (Open 3D Engine); Amazon Lumberyard (historyczny); CryEngine; Flax Engine; Stride; Wicked Engine; Esenthel; Leadwerks; CopperCube; Armory3D; Banshee / Urho3D (historyczne i forkowane linie); Atomic Game Engine (historyczny); Xenko (poprzednia linia Stride); Torque 2D/3D; HeroEngine; Gamebryo / NetImmerse (historyczne); id Tech (linie historyczne i licencjonowane); Source / Source 2; REDengine; Anvil; Dunia; Frostbite; Decima; RE Engine; Snowdrop; Creation Engine; RAGE; IW Engine; Dunia; MT Framework; proprietary studio engines. Dla silników zamkniętych katalogować wyłącznie legalnie dostępne informacje, SDK i oficjalne punkty integracji.
+
+**B. Silniki i frameworki 2D, retro, pixel-art i lekkie**
+- GameMaker; Construct 2/3; GDevelop; Defold; Solar2D (Corona); LÖVE / Love2D; MonoGame; FNA; XNA (historyczny); libGDX; AndEngine; Korge; KorGE; Heaps; HaxeFlixel; OpenFL; PixiJS; Phaser; melonJS; Excalibur.js; Kaboom.js (status projektu do weryfikacji); Crafty; ImpactJS; Cocos2d; cocos2d-x; cocos2d-HTML5; Ren'Py (narracyjny); Adventure Game Studio; Visionaire Studio; Wintermute; SLUDGE; RPG Maker (linie i wersje); Pixel Game Maker MV; GB Studio; TIC-80; PICO-8 (zamknięty); LIKO-12; Solarus; ScummVM (runtime/compatibility, nie klasyczny builder); EasyRPG; OpenBOR; OpenRA; OpenTTD (silnik/środowisko wyspecjalizowane); ZDoom/GZDoom; Chocolate Doom; EDuke32; Godot 2D.
+
+**C. Silniki i frameworki kodowe, ECS oraz językowo wyspecjalizowane**
+- Bevy; Fyrox; Amethyst (archiwalny); macroquad; miniquad; ggez; nannou (grafika/interaktywność); raylib; olcPixelGameEngine; SDL 2/3; Allegro; SFML; GLFW; bgfx; sokol; sokol_gfx; Ogre3D; Irrlicht; Bgfx-based custom engines; Hazel; The Forge; Magnum; Diligent Engine; Wicked Engine; Lumix Engine; G3N; Ebiten; Ebitengine; Pixel; Oak; Azul (UI, nie silnik gry); Three.js; Babylon.js; PlayCanvas; Wonderland Engine; A-Frame; Wonderland; Wonderland Editor; React Three Fiber (warstwa aplikacyjna, nie samodzielny silnik); jMonkeyEngine; libGDX; Ardor3D; JPCT; JavaFX game frameworks; Haxe Heaps; LÖVE; Defold Lua; Roblox Luau engine/platform; Core Games; Minecraft modding/runtime APIs; SourceMod/AMX Mod X jako środowiska rozszerzeń, nie pełne silniki.
+
+**D. Silniki mobilne, webowe, XR/VR/AR i platformowe**
+- Unity; Unreal; Godot; Cocos; Defold; Solar2D; Buildbox; GDevelop; PlayCanvas; Babylon.js; Three.js; A-Frame; Wonderland Engine; 8th Wall (status/licencja); Lens Studio; Effect House; Spark AR (wycofany/historyczny); Niantic Lightship (dostępność do sprawdzenia); ARCore; ARKit; OpenXR; WebXR; MRTK (status do weryfikacji); Meta XR SDK; SteamVR; Monado; Bevy XR ecosystem; Godot XR; WebGPU-based runtimes; Android Game SDK/AGDK; Apple GameKit/Metal; Nintendo, PlayStation i Xbox SDK wyłącznie w ramach legalnego dostępu developerskiego.
+
+**E. Silniki narracyjne, przygodowe, RPG, symulacyjne i edukacyjne**
+- Ren'Py; Ink; Inky; Yarn Spinner; Dialogic; Twine; Inform 7; TADS; ChoiceScript; Adventure Game Studio; Visionaire; RPG Maker; TyranoBuilder; Naninovel; Fungus; Pixel Crushers; Articy:draft (narzędzie projektowe); Game Creator; OpenSpiel; PettingZoo (środowiska RL); Gymnasium (środowiska, nie silnik produkcyjny); MuJoCo; Isaac Sim; Gazebo; Webots; CARLA; Unity ML-Agents; Unreal Learning Agents; Project Chrono; SOFA; SimPy (symulacja dyskretna); Minetest/Luanti; Minecraft modding; OpenMW; Godot RL Agents. Katalog ma rozróżniać silnik gry od frameworka narracji, symulatora, środowiska treningowego i runtime'u modów.
+
+**F. Silniki i narzędzia proceduralne, world-building, renderowanie i pipeline**
+- Houdini Engine / Houdini; Blender Game Engine (historyczny) oraz Blender jako DCC; O3DE Atom; Unreal PCG; Unity DOTS/Entities; Gaia; World Machine; Gaea; TerreSculptor; World Creator; SpeedTree; PlantFactory; CityEngine; Instant Terra; Terragen; Clarisse (status do weryfikacji); Omniverse; USD; OpenUSD; MaterialX; OpenColorIO; RenderMan; Arnold; V-Ray; Corona Renderer; Redshift; Octane; Cycles; Eevee; Marmoset Toolbag; Substance 3D; Quixel/Megascans; Simplygon; Meshoptimizer; glTF tooling. Są to często narzędzia DCC, proceduralne lub renderery, nie silniki runtime — klasyfikować według rzeczywistej roli.
+
+**G. Silniki historyczne, edukacyjne, eksperymentalne i niszowe**
+- Panda3D; Torque; Ogre; Irrlicht; Crystal Space; Cafu; Delta3D; jMonkeyEngine; PlayCanvas; G3N; Horde3D; Horde3D forks; Soya3D; Axiom; Xenko; NeoAxis; CopperCube; Castle Game Engine; OpenSceneGraph; Open 3D Engine; GamePlay3D; C4 Engine; 3D Rad; DarkBASIC Professional; Blitz3D; BlitzMax; Monkey X; Cerberus X; AppGameKit; PureBasic 3D; BYOND; Frogatto; ct.js; Defold; Solarus; Löve; Pyxel; Arcade (Python); Pygame; Pyglet; Ursina; Panda3D; Ren'Py; PyO3-based engines. Rejestrować status utrzymania, ostatnie wydanie, kompatybilność systemową i dostępność toolchainu.
+
+**H. Kategorie, których katalog nie może pomylić z silnikiem**
+- Edytory i kreatory: RPG Maker, Construct, GameMaker, Buildbox, GDevelop, Stencyl, GameSalad, Clickteam Fusion, Scratch, Snap!, MakeCode Arcade.
+- Biblioteki/renderery: SDL, SFML, raylib, PixiJS, Three.js, Babylon.js, bgfx, Ogre, Vulkan, DirectX, Metal, OpenGL, WebGPU.
+- DCC i asset creation: Blender, Maya, 3ds Max, Houdini, Cinema 4D, ZBrush, Substance, Krita, Aseprite, Spine, DragonBones, Cascadeur.
+- Frameworki sieciowe/backendowe: Nakama, Colyseus, Photon, PlayFab, Heroic Labs, Hathora, Agones, Open Match, FishNet, Mirror, Netcode for GameObjects, Photon Fusion, LiteNetLib.
+- Narzędzia audio/wideo/cutscene: Wwise, FMOD, Fabric (historyczny), MetaSounds, Resonance Audio, Steam Audio, CriWare, Audiokinetic, DaVinci Resolve, Blender VSE, FFmpeg.
+- Edytory, IDE, build systems i automatyzacja: Visual Studio, Rider, VS Code, Fleet (status), CLion, Xcode, Android Studio, CMake, Meson, Bazel, Buck2, Ninja, SCons, Gradle, MSBuild, premake, Conan, vcpkg.
+Każdy rekord musi mieć pole `entity_kind` i relacje `runs_on`, `extends`, `builds_with`, `imports_exports`, `runtime_for`; nie wolno przedstawiać biblioteki, renderera ani usługi backendowej jako pełnego silnika.
+
+**I. Wymagane źródła odkrywania — federacja ponad GitHub**
+- Oficjalne strony i dokumentacje producentów, release feeds, fora i archiwa upstream.
+- GitHub, GitLab, Codeberg, SourceHut, Bitbucket, Gitea/Forgejo, Apache Software Foundation, Eclipse Foundation, Savannah, Launchpad, Fossil, SourceForge, Google Code Archive, Git repositories po HTTPS/SSH, self-hosted forge'y.
+- Epic Fab / Unreal Marketplace, Unity Asset Store, Godot Asset Library, itch.io, Game Jolt, Roblox Creator Store, Fab, Blender Extensions, OpenUPM, npm, PyPI, crates.io, Maven Central, NuGet, vcpkg, Conan Center, Docker/OCI registries.
+- Archiwa historyczne, dokumentacja SDK, katalogi uczelni i badań oraz legalne repozytoria kodu źródłowego.
+Wymagane jest deduplikowanie nazw, forków, rebrandów i kolejnych generacji (np. Xenko → Stride), zachowanie relacji lineage i datowania. Odkrywanie nie oznacza automatycznego pobrania ani uruchomienia.
+
+### 14.7 Obowiązkowy audyt kompletności ekosystemu (nie tylko gier)
+
+AEF-038–043 muszą obejmować nie tylko gry i silniki, ale wszystkie komponenty potrzebne do produkcji, utrzymania i dystrybucji Game Buildera:
+1. języki programowania, DSL, visual scripting, shader languages, formaty pośrednie, VM i kompilatory;
+2. systemy operacyjne, architektury CPU/GPU, SDK, toolchainy, debuggery, profilery i systemy build;
+3. wszystkie kategorie repozytoriów użytkownika: gry, narzędzia, serwery, AI/LLM, pamięć, matematyka, knowledge, automatyzacja, infrastruktura, multimedia i bezpieczeństwo;
+4. zewnętrzne biblioteki, frameworki, pluginy, API, MCP serwery, agent frameworks, modele, datasety i rejestry;
+5. DCC, CAD, grafika, animacja, rigging, motion capture, fotogrametria, skanowanie 3D, tekstury, audio, dubbing, lip-sync, wideo i compositing;
+6. backend, multiplayer, matchmaking, identity, persistence, telemetry, analytics, crash reporting, LiveOps i hosting;
+7. CI/CD, test automation, fuzzing, static analysis, SBOM, signing, release management, observability i rollback;
+8. standardy i formaty: glTF, USD, FBX (z uwzględnieniem licencji/specyfikacji), OBJ, STL, PLY, Alembic, OpenEXR, PNG, JPEG, AVIF, KTX2, Basis Universal, WAV, FLAC, OGG, Opus, MIDI, glTF animation, OpenTimelineIO, OpenColorIO, MaterialX, OpenXR i WebGPU;
+9. źródła komercyjne, open source, freeware, public domain, source-available, abandonware i historyczne — z oddzielnym statusem praw, bez zakładania, że abandonware jest legalnie redystrybuowalne;
+10. dostawcy i ekosystemy spoza popularnych platform, w tym regionalne i samohostowane.
+Każda kategoria otrzymuje mapę źródeł, strategię discovery, schemat rekordu, adaptery, testy, ograniczenia i raport luk. Wykryte pozycje są dodawane do katalogu nawet wtedy, gdy są niekompatybilne lub zablokowane.
+
+**Kryteria zaliczenia rozszerzenia:**
+- AEF-039 zawiera wielokategorialny katalog z lineage i rozróżnieniem engine/framework/renderer/editor/runtime/service;
+- każda pozycja ma źródło pierwotne, datę sprawdzenia, status utrzymania, licencję i poziom pokrycia albo jawne UNKNOWN;
+- raport pokrycia wykazuje luki per kategoria, platforma i rodzaj integracji;
+- żadna kategoria nie może być uznana za kompletną na podstawie listy kilku popularnych marek;
+- wszystkie repozytoria użytkownika spoza obszaru gier także mają kartę audytu i mapę zależności;
+- AEF-002 pozostaje jedynym aktywnym etapem implementacyjnym; rozszerzenie zakresu nie zmienia kolejności realizacji.
