@@ -1,0 +1,51 @@
+name: AEF-002 Unity Adapter Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Tools/AetherForgeMCP/**"
+      - ".github/workflows/aef-002-unity-tests.yml"
+  pull_request:
+    paths:
+      - "Tools/AetherForgeMCP/**"
+      - ".github/workflows/aef-002-unity-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aef-002-unity-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unity-adapter-tests:
+    name: Python ${{ matrix.python-version }} — AEF-002
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: Tools/AetherForgeMCP
+    env:
+      PYTHONHASHSEED: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: Tools/AetherForgeMCP/pyproject.toml
+      - name: Install package
+        run: python -m pip install --no-deps -e .
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run complete unit and contract suite
+        run: python -m unittest discover -s tests -v
