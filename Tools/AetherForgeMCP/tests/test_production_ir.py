@@ -294,21 +294,21 @@ class CanonicalSchemaTests(unittest.TestCase):
         document = valid_document()
         document["asset_refs"][0]["uri"] = "unity://asset/Assets/Player.prefab"
         result = validate_document(document)
-        self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+        self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]))
 
     def test_malformed_url_authority_returns_validation_error(self):
         document = valid_document()
         document["asset_refs"][0]["uri"] = "https://["
         result = validate_document(document)
         self.assertFalse(result["valid"])
-        self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+        self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]))
 
     def test_canonical_uri_scheme_must_be_lowercase(self):
         document = valid_document()
         document["asset_refs"][0]["uri"] = "HTTPS://example.test/player.glb"
         result = validate_document(document)
         self.assertFalse(result["valid"])
-        self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+        self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]))
 
     def test_media_type_must_use_canonical_lowercase(self):
         document = valid_document()
@@ -330,6 +330,20 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertFalse(result["valid"])
         self.assertTrue(any(error["path"].endswith(".parameters") for error in result["errors"]))
+
+    def test_asset_uri_rejects_embedded_credentials_query_and_fragment(self):
+        for uri in (
+            "https://user:secret@example.test/player.glb",
+            "https://example.test/player.glb?token=secret",
+            "https://example.test/player.glb#fragment",
+            "asset://characters/player.glb\n",
+            "asset://characters/café.glb",
+        ):
+            document = valid_document()
+            document["asset_refs"][0]["uri"] = uri
+            result = validate_document(document)
+            self.assertFalse(result["valid"], uri)
+            self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]), uri)
 
     def test_https_asset_uri_requires_authority(self):
         document = valid_document()
