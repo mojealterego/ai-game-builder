@@ -9,8 +9,6 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterator
 
-from .ports import UnityProjectPort
-
 MAX_FILES = 50_000
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 512 * 1024 * 1024
