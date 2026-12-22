@@ -21,7 +21,7 @@ from .domain import (
 
 CURRENT_SCHEMA_VERSION = "1.0.0"
 LEGACY_SCHEMA_VERSION = "0.9.0"
-SCHEMA_URI = "aether-forge://schemas/game-production-ir/1.0.0"
+SCHEMA_URI = "urn:aether-forge:schema:game-production-ir:1.0.0"
 MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
 MAX_JSON_DEPTH = 64
 MAX_JSON_NODES = 200_000
