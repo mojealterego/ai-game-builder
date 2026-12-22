@@ -247,6 +247,12 @@ def migrate_document(document: Any) -> dict[str, Any]:
     migrated["graphs"] = migrated.pop("narrative_graphs", [])
     for scene in migrated.get("scenes", []):
         if isinstance(scene, dict) and "graph_id" in scene:
+            if "graph_ids" in scene:
+                raise IRValidationError([{
+                    "code": "ambiguous_legacy_scene_graphs",
+                    "path": "$.scenes.graph_id",
+                    "message": "A legacy scene cannot contain both graph_id and graph_ids.",
+                }])
             legacy_graph_id = scene.pop("graph_id")
             if legacy_graph_id is None:
                 scene["graph_ids"] = []
@@ -314,6 +320,12 @@ def migrate_document(document: Any) -> dict[str, Any]:
                     "message": "Legacy graph edges must be objects.",
                 }])
             edge.setdefault("id", f"{graph.get('id', 'graph')}:edge:{index}")
+            if ("source" in edge and "source_node_id" in edge) or ("target" in edge and "target_node_id" in edge):
+                raise IRValidationError([{
+                    "code": "ambiguous_legacy_edge_endpoints",
+                    "path": f"$.graphs[{graph_index}].edges[{index}]",
+                    "message": "A legacy edge cannot mix source/target with source_node_id/target_node_id.",
+                }])
             if "source" in edge:
                 edge["source_node_id"] = edge.pop("source")
             if "target" in edge:
