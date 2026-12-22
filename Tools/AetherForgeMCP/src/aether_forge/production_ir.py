@@ -34,6 +34,7 @@ _COMPONENT_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 _PARAMETER_TYPES = {"string", "integer", "number", "boolean", "object", "array", "json"}
 _PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", "object", "array", "json"}
 _GRAPH_KINDS = {"narrative", "logic", "data", "state"}
+_CYCLE_POLICIES = {"forbidden", "allowed"}
 _NODE_KINDS = {"start", "scene", "choice", "action", "condition", "event", "data", "flow_control", "ending"}
 _TASK_STATUSES = {"queued", "running", "succeeded", "failed", "cancelled"}
 _ENGINE_IDS = {"unity", "unreal", "godot"}
@@ -272,6 +273,7 @@ def migrate_document(document: Any) -> dict[str, Any]:
                 "message": "Legacy graph must be an object.",
             }])
         graph.setdefault("kind", "narrative")
+        graph.setdefault("cycle_policy", "allowed" if graph.get("kind") == "state" else "forbidden")
         nodes = graph.get("nodes", [])
         edges = graph.get("edges", [])
         if not isinstance(nodes, list) or not isinstance(edges, list):
@@ -531,7 +533,7 @@ def _validate_graph(
         graph,
         path,
         {"id", "scene_id", "kind", "nodes", "edges"},
-        {"id", "scene_id", "kind", "start_node_id", "nodes", "edges", "metadata"},
+        {"id", "scene_id", "kind", "start_node_id", "cycle_policy", "nodes", "edges", "metadata"},
         errors,
     )
     kind = graph.get("kind")
@@ -679,8 +681,12 @@ def _validate_graph(
                 if connected_inputs[(node_id, port_id)] == 0:
                     _issue(errors, f"{path}.nodes[{node_id}].ports[{port_id}]", "Required input port is not connected.", "unconnected_port")
 
+    cycle_policy = graph.get("cycle_policy", "allowed" if kind == "state" else "forbidden")
+    if not isinstance(cycle_policy, str) or cycle_policy not in _CYCLE_POLICIES:
+        _issue(errors, f"{path}.cycle_policy", "cycle_policy must be forbidden or allowed.", "invalid_cycle_policy")
+        cycle_policy = "forbidden"
     cycles = _find_graph_cycles(node_order, adjacency)
-    if cycles:
+    if cycles and cycle_policy == "forbidden":
         _issue(errors, f"{path}.edges", f"Directed cycle detected through nodes: {', '.join(cycles[0])}.", "graph_cycle")
 
     start_node_id = graph.get("start_node_id")
