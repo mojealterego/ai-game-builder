@@ -237,6 +237,14 @@ class NarrativeIRModelTests(unittest.TestCase):
             NarrativeEdgeIR("edge-x", "start", "", "end", "in")
 
 class CanonicalSchemaTests(unittest.TestCase):
+    def test_published_schema_declares_runtime_collection_limits(self):
+        schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["$defs"]["Project"]["properties"]["tags"]["maxItems"], 50000)
+        self.assertEqual(schema["$defs"]["Component"]["properties"]["parameters"]["maxItems"], 50000)
+        self.assertEqual(schema["$defs"]["Graph"]["properties"]["nodes"]["maxItems"], 50000)
+        self.assertEqual(schema["$defs"]["Node"]["properties"]["ports"]["maxItems"], 50000)
+
     def test_published_json_schema_matches_runtime_contract(self):
         schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -294,6 +302,34 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertFalse(result["valid"])
         self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+
+    def test_canonical_uri_scheme_must_be_lowercase(self):
+        document = valid_document()
+        document["asset_refs"][0]["uri"] = "HTTPS://example.test/player.glb"
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+
+    def test_media_type_must_use_canonical_lowercase(self):
+        document = valid_document()
+        document["asset_refs"][0]["media_type"] = "Model/GLTF-Binary"
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["code"] == "invalid_media_type" for error in result["errors"]))
+
+    def test_large_project_tag_collection_is_rejected(self):
+        document = valid_document()
+        document["project"]["tags"] = ["tag"] * 50001
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("$.project.tags" == error["path"] for error in result["errors"]))
+
+    def test_large_component_parameter_collection_is_rejected(self):
+        document = valid_document()
+        document["components"][0]["parameters"] = [None] * 50001
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["path"].endswith(".parameters") for error in result["errors"]))
 
     def test_https_asset_uri_requires_authority(self):
         document = valid_document()
