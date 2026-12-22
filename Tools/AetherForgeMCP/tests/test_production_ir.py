@@ -286,6 +286,20 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any("succeeded task" in error["message"] for error in result["errors"]))
 
+    def test_provenance_hash_must_match_asset_content_hash(self):
+        document = valid_document()
+        document["provenance"][0]["content_sha256"] = "b" * 64
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "provenance_hash_mismatch" for error in result["errors"]))
+
+    def test_agent_task_idempotency_keys_must_be_unique(self):
+        document = valid_document()
+        second = copy.deepcopy(document["agent_tasks"][0])
+        second["id"] = "task-build-graph-copy"
+        document["agent_tasks"].append(second)
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "duplicate_idempotency_key" for error in result["errors"]))
+
     def test_task_dependency_cycle_is_rejected(self):
         document = valid_document()
         document["agent_tasks"] = [
@@ -506,6 +520,18 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_unsupported_schema_version_is_rejected(self):
         document = valid_document()
         document["schema_version"] = "2.0.0"
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
+    def test_migration_rejects_malformed_legacy_graph_reference(self):
+        document = self.legacy_document()
+        document["scenes"][0]["graph_id"] = {"bad": "value"}
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
+    def test_migration_rejects_non_array_legacy_graph_nodes(self):
+        document = self.legacy_document()
+        document["narrative_graphs"][0]["nodes"] = {"bad": "shape"}
         with self.assertRaises(IRValidationError):
             migrate_document(document)
 
