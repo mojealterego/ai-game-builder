@@ -217,7 +217,11 @@ def parse_document_json(source: str) -> dict[str, Any]:
         raise ValueError(f"Invalid strict JSON: {exc}") from exc
     if not isinstance(value, dict):
         raise ValueError("Game Production IR root must be a JSON object.")
-    return value
+    try:
+        normalized = _normalise_json(value)
+    except (TypeError, ValueError, RecursionError, UnicodeError) as exc:
+        raise ValueError(f"Invalid JSON value tree: {exc}") from exc
+    return normalized
 
 
 def migrate_document(document: Any) -> dict[str, Any]:
