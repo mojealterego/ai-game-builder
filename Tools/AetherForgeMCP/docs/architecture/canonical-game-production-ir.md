@@ -16,7 +16,7 @@ The root document contains these collections:
 | AssetRef | Engine-neutral URI, media type, content SHA-256 and license |
 | Graph | Typed graph kind, nodes, typed ports, edges and start state |
 | BuildProfile | Target engine/platform plus engine-neutral build settings |
-| AgentTask | Idempotency key, state, inputs, outputs and dependency graph |
+| AgentTask | Required idempotency key, state, inputs, outputs and dependency graph |
 | Provenance | Source, license, author, tool history and matching content digest |
 
 All IDs are explicit and globally unique in a document. Relationship lists are reciprocal: a World lists its Scenes, a Scene lists its Entities and Graphs, and an Entity lists its Components. Asset and Provenance references must resolve. Provenance content SHA-256 must equal the referenced AssetRef digest.
@@ -35,7 +35,7 @@ Canonical AssetRef URIs use lowercase `asset://`, `https://` or `ipfs://` with a
 - Supported legacy input: `0.9.0`.
 - New fields require a schema version change and an explicit migration.
 - Unknown fields are rejected in the current schema to avoid silently discarding authored data.
-- Migration is deterministic and idempotent. It upgrades the legacy `assets` and `narrative_graphs` collections, legacy scene `graph_id`, and graph edge endpoints/ports.
+- Migration is deterministic and idempotent. It upgrades the legacy `assets` and `narrative_graphs` collections, legacy scene `graph_id`, and graph edge endpoints/ports. It derives a stable `migrated:<sha256>` idempotency key for legacy AgentTask records that do not yet have one.
 - Unsupported versions and ambiguous old/new field combinations fail closed.
 
 The machine-readable contract is `schemas/game-production-ir-1.0.0.schema.json`. The runtime validator adds referential, reciprocal-membership, type, port, reachability, cycle, provenance and dependency invariants which a JSON Schema alone cannot establish.
@@ -89,7 +89,7 @@ Mapping manifests are available for Unity, Unreal and Godot. They map canonical 
 - No arbitrary Python objects, shell commands or engine code are accepted as JSON values.
 - No engine-specific URI is accepted as a canonical AssetRef.
 - Unsupported media types, hashes, IDs, parameter types, statuses, engine IDs and unresolved references are rejected. Narrative IR configuration rejects non-JSON values, non-finite numbers and Unicode-normalized key collisions.
-- Task dependency cycles, duplicate idempotency keys, graph cycles, duplicate ports/edges and incompatible port connections are rejected.
+- Every AgentTask requires a non-empty idempotency key; duplicate keys, task dependency cycles, graph cycles, duplicate ports/edges and incompatible port connections are rejected.
 - Malformed structures return structured validation errors or a typed `IRValidationError`; validators must not mutate caller-owned documents.
 - JSON input parsing rejects duplicate object keys and non-standard `NaN`/infinity constants.
 
