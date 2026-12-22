@@ -34,7 +34,7 @@ class McpProtocolTests(unittest.TestCase):
             for name in ("Assets", "Packages", "ProjectSettings"):
                 (root / name).mkdir(parents=True, exist_ok=True)
             (root / "Packages" / "manifest.json").write_text('{"dependencies":{}}')
-            (root / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.0.20f1\\n")
+            (root / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.0.20f1\n")
             (root / "Assets" / "Main.unity").write_text("scene")
             listing = dispatch({"jsonrpc": "2.0", "id": 20, "method": "tools/list"})
             names = {tool["name"] for tool in listing["result"]["tools"]}
