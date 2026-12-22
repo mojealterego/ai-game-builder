@@ -1312,6 +1312,9 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
             graph_index[graph_id] = target
             result["graphs"].append(target)
             target_scene["graph_ids"].append(graph_id)
+        elif target.get("kind") != "narrative":
+            _issue(payload_errors, f"$.narrative_graphs[{index}].graph_id", "AEF-001 narrative payload can only update an existing Graph whose kind is narrative.", "graph_kind_mismatch")
+            continue
         elif "scene_id" in graph_payload and graph_payload["scene_id"] != target.get("scene_id"):
             _issue(payload_errors, f"$.narrative_graphs[{index}].scene_id", "Imported graph scene_id does not match the existing Graph owner.", "relationship_mismatch")
             continue
