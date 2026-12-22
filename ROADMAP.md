@@ -215,6 +215,23 @@ Kryteria zaliczenia:
 - brak zmian w plikach projektu przy odczycie i dry-run;
 - pełny raport operacji, który można odtworzyć i sprawdzić.
 
+#### Stan implementacji AEF-002 — 2026-12-22 (NIEZAMKNIĘTY)
+
+- [x] Read-only inwentaryzacja projektu, wersji Unity, katalogu assetów, GUID, referencji i zależności pakietów.
+- [x] Bezpieczny dry-run zmian ograniczony do kanonicznych ścieżek POSIX w `Assets/`; bez wykonywania operacji.
+- [x] Ochrona przed symlink escape, path traversal, powtarzanymi operacjami i nadmiernym rozmiarem wejścia.
+- [x] Budżet skanowania 30 s, limit 50 000 plików, limit tekstu 2 MiB i limit hashowania assetu 512 MiB.
+- [x] Rozszerzone testy adaptera: Unicode, długie ścieżki, timeout, przerwany odczyt, brak uprawnień, uszkodzony manifest pakietów i zależności tranzytywne.
+- [x] Dodane testy kontraktowe MCP dla `unity_inspect_project` i `unity_plan_changes`.
+- [x] Zaktualizowana dokumentacja adaptera i jawnie opisane granice integracji: to jest filesystem discovery + dry-run, a nie procesowy plugin/IPC do działającego Unity Editor.
+- [x] 21 testów adaptera wykonano w lokalnej, odizolowanej symulacji logiki i fixture; wynik 21/21 PASS.
+- [ ] Uruchomić kanoniczne polecenie `python -m unittest discover -s tests -v` bezpośrednio w checkout repozytorium i potwierdzić również testy MCP. Lokalna symulacja nie zastępuje tego przebiegu.
+- [ ] Potwierdzić pełny raport i niezmienność projektu na kompletnej macierzy fixture; dopiero wtedy zamknąć AEF-002.
+
+Ostatni znany workflow GitHub Actions `Production Build Google Play` zakończył się błędem zadania `Build AAB`; nie jest to test AEF-002 i nie stanowi dowodu ani PASS, ani FAIL adaptera Unity. Nie istnieje potwierdzony wynik dedykowanego przebiegu całego zestawu testów AEF-002.
+
+**Blokada kolejności:** AEF-002 pozostaje jedynym aktywnym zadaniem. Nie rozpoczynać AEF-003 przed wykonaniem brakujących testów i zamknięciem AEF-002.
+
 ### AEF-003 — Canonical Game Production IR
 1. Wprowadzenie wersjonowanego schematu projektu: Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask i Provenance.
 2. Oddzielenie Narrative IR od silnikowego kodu gry.
