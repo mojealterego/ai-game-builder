@@ -5,6 +5,7 @@ Semantic graph validation is performed by production_ir.validate_document.
 """
 from __future__ import annotations
 
+import json
 import math
 import re
 import unicodedata
@@ -109,6 +110,22 @@ def _thaw_json(value: Any) -> Any:
     return value
 
 
+def _freeze_json_document(value: Any, *, path: str) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{path} must be a JSON object.")
+    frozen = _freeze_json(value, path=path)
+    canonical = json.dumps(
+        _thaw_json(frozen),
+        ensure_ascii=False,
+        allow_nan=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    if len(canonical.encode("utf-8")) > _MAX_NARRATIVE_BYTES:
+        raise ValueError(f"{path} exceeds {_MAX_NARRATIVE_BYTES} canonical UTF-8 bytes.")
+    return frozen
+
+
 def _require_mapping(value: Any, field_name: str, allowed: set[str], required: set[str]) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise ValueError(f"{field_name} must be an object.")
@@ -175,7 +192,7 @@ class NarrativeNodeIR:
             raise ValueError("NarrativeNodeIR asset references must be unique.")
         if not isinstance(self.config, Mapping):
             raise ValueError("NarrativeNodeIR.config must be an object.")
-        object.__setattr__(self, "config", _freeze_json(self.config, path="$.config"))
+        object.__setattr__(self, "config", _freeze_json_document(self.config, path="$.config"))
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "NarrativeNodeIR":
@@ -271,7 +288,7 @@ class NarrativeGraphIR:
             raise ValueError("NarrativeGraphIR edge IDs must be unique.")
         if not isinstance(self.metadata, Mapping):
             raise ValueError("NarrativeGraphIR.metadata must be an object.")
-        object.__setattr__(self, "metadata", _freeze_json(self.metadata, path="$.metadata"))
+        object.__setattr__(self, "metadata", _freeze_json_document(self.metadata, path="$.metadata"))
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "NarrativeGraphIR":
