@@ -517,21 +517,51 @@ def _port_type_compatible(source_type: str, target_type: str) -> bool:
 
 
 def _find_graph_cycles(node_ids: list[str], adjacency: dict[str, set[str]]) -> list[list[str]]:
-    indegree = {node_id: 0 for node_id in node_ids}
-    for targets in adjacency.values():
+    """Return exact strongly connected components which contain a directed cycle."""
+    reverse: dict[str, set[str]] = {node_id: set() for node_id in node_ids}
+    for source, targets in adjacency.items():
         for target in targets:
-            indegree[target] += 1
-    queue = deque(sorted(node_id for node_id, degree in indegree.items() if degree == 0))
-    visited: list[str] = []
-    while queue:
-        node_id = queue.popleft()
-        visited.append(node_id)
-        for target in sorted(adjacency[node_id]):
-            indegree[target] -= 1
-            if indegree[target] == 0:
-                queue.append(target)
-    cyclic = sorted(node_id for node_id, degree in indegree.items() if degree > 0)
-    return [cyclic] if cyclic else []
+            reverse[target].add(source)
+
+    visited: set[str] = set()
+    finish_order: list[str] = []
+    for root in sorted(node_ids):
+        if root in visited:
+            continue
+        visited.add(root)
+        stack: list[tuple[str, Any]] = [(root, iter(sorted(adjacency[root])))]
+        while stack:
+            current, neighbours = stack[-1]
+            try:
+                neighbour = next(neighbours)
+            except StopIteration:
+                finish_order.append(current)
+                stack.pop()
+                continue
+            if neighbour not in visited:
+                visited.add(neighbour)
+                stack.append((neighbour, iter(sorted(adjacency[neighbour]))))
+
+    assigned: set[str] = set()
+    cycles: list[list[str]] = []
+    for root in reversed(finish_order):
+        if root in assigned:
+            continue
+        component: list[str] = []
+        pending = [root]
+        assigned.add(root)
+        while pending:
+            current = pending.pop()
+            component.append(current)
+            for neighbour in sorted(reverse[current], reverse=True):
+                if neighbour not in assigned:
+                    assigned.add(neighbour)
+                    pending.append(neighbour)
+        component.sort()
+        if len(component) > 1 or component[0] in adjacency[component[0]]:
+            cycles.append(component)
+
+    return sorted(cycles, key=lambda component: component[0])
 
 
 def _validate_graph(
