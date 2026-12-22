@@ -12,6 +12,28 @@ Niezależny moduł serwera AETHER-FORGE dla repozytorium `ai-game-builder`.
 - Preflight assetów: budżet trójkątów, metry, LOD, konwencja normal map, licencja i kontrola hero assetów.
 - Kanoniczny wpis provenance z hashem SHA-256 — bez automatycznego zapisu na dysk i bez deklarowania praw autorskich.
 
+## Canonical Game Production IR
+
+The engine-neutral project model is available in \`aether_forge.production_ir\` (schema 1.0.0). It models Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask and Provenance records with globally unique IDs, typed parameters, stable references and reciprocal ownership relationships.
+
+Narrative authoring data is represented independently by \`aether_forge.narrative_ir\`: immutable typed graph, node, port and edge records. Narrative IR contains declarative content and graph topology only; it has no Unity, Unreal or Godot runtime dependency and never executes narrative content. Engine-specific code and editor object paths belong exclusively in target adapters.
+
+Implemented IR behavior:
+
+- Strict versioned JSON schema: \`schemas/game-production-ir-1.0.0.schema.json\`.
+- Supported legacy migration: \`0.9.0 → 1.0.0\`, deterministic and idempotent.
+- Canonical JSON: sorted object keys, compact UTF-8 output, Unicode NFC normalization, stable SHA-256.
+- Limits: 8 MiB document, 64 levels of nesting, 200,000 JSON values, 50,000 records/items per collection.
+- Structural validation: unresolved and non-reciprocal references, globally duplicated IDs, typed parameter mismatches, unsupported engine IDs and media types, invalid hashes, graph port direction/type/cardinality, cycles, unreachable states and disconnected required ports.
+- Provenance integrity: provenance digest must match the referenced AssetRef content hash.
+- AgentTask integrity: dependency cycle and duplicate idempotency key checks.
+- AEF-001 bridge: narrative, world-sector, Android performance, asset preflight and provenance validators.
+- Read-only mapping contracts and deterministic export plans for Unity, Unreal and Godot. Export plans explicitly report \`execution: not_performed\`.
+
+Primary API: \`validate_document\`, \`canonical_json\`, \`canonical_sha256\`, \`serialize_document\`, \`deserialize_document\`, \`migrate_document\`, \`validate_aef001_compatibility\`, \`get_engine_mapping_contract\`, \`build_engine_export_plan\`.
+
+Detailed design and validation boundaries: \`docs/architecture/canonical-game-production-ir.md\`.
+
 ## Unity project discovery adapter
 
 Dostępne narzędzia MCP:
