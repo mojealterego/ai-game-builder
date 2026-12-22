@@ -252,7 +252,7 @@ Zakres implementacyjny:
 - [x] Limity wejścia, ochrona przed duplikatami kluczy JSON, NaN/Infinity, przekroczeniem rozmiaru/głębokości, niekanonicznymi URI AssetRef i przekroczeniem zasobów Narrative IR.
 
 **Testy i dowody:**
-- Napisano 111 testów dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 173 przypadki (27 Unity Adapter + 19 AEF-001 domain + 16 MCP + 111 IR).
+- Napisano 113 testów dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 175 przypadków (27 Unity Adapter + 19 AEF-001 domain + 16 MCP + 113 IR).
 - Pokrycie obejmuje stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów (w tym łączny budżet bajtów NarrativeGraphIR), błędne/niejednoznaczne referencje, cykle i osiągalność, dwukierunkowy import/eksport AEF-001, odrzucanie niepoprawnych identyfikatorów importu, provenance/licencje, integrację MCP i mapowania wszystkich trzech silników.
 - Najnowszy potwierdzony run `AEF-003 Canonical Production IR Tests`: `51030239511`; GitHub zwrócił dla obu jobów `failure`, ale bez przypisanego runnera, kroków, logów i artefaktów. Nie jest to dowód błędu testów ani dowód ich wykonania. Próba uruchomienia zdalnej maszyny testowej była niedostępna z powodu wymogu płatnego rozliczenia; nie traktować jej jako testu.
 - **Nie deklarować PASS ani DONE.** Testy nie zostały potwierdzone uruchomieniem w środowisku wykonawczym. Konieczny jest kompletny przebieg `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v` z kodem 0; po pierwszym rzeczywistym błędzie poprawić kod i powtórzyć całą macierz.
