@@ -599,7 +599,8 @@
         "task_type",
         "status",
         "input",
-        "depends_on"
+        "depends_on",
+        "idempotency_key"
       ],
       "additionalProperties": false
     },
