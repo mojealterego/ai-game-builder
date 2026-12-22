@@ -223,6 +223,9 @@ def migrate_document(document: Any) -> dict[str, Any]:
             "message": f"Supported versions are {LEGACY_SCHEMA_VERSION} and {CURRENT_SCHEMA_VERSION}; received {version!r}.",
         }])
 
+    migration_errors: list[dict[str, str]] = []
+    if not _check_json_tree(document, migration_errors):
+        raise IRValidationError(migration_errors)
     migrated = copy.deepcopy(document)
     if "asset_refs" in migrated or "graphs" in migrated:
         raise IRValidationError([{
@@ -656,8 +659,9 @@ def _validate_graph(
             connected_inputs[(target_id, target_port_id)] += 1
             if connected_inputs[(target_id, target_port_id)] > 1:
                 _issue(errors, edge_path, "An input port may have at most one incoming edge.", "port_cardinality")
-        adjacency[source_id].add(target_id)
-        indegree[target_id] += 1
+        if target_id not in adjacency[source_id]:
+            adjacency[source_id].add(target_id)
+            indegree[target_id] += 1
 
     for node_id, node in nodes.items():
         for port_id, port in node_port_maps.get(node_id, {}).items():
@@ -819,11 +823,14 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _issue(errors, f"{path}.uri", "AssetRef uri must be text.", "type_error")
                 else:
                     try:
-                        scheme = urlsplit(uri).scheme.lower()
+                        parsed_uri = urlsplit(uri)
+                        scheme = parsed_uri.scheme.lower()
+                        authority = parsed_uri.netloc
                     except ValueError:
                         scheme = ""
-                    if scheme not in {"asset", "https", "ipfs"} or (scheme == "https" and not urlsplit(uri).netloc):
-                        _issue(errors, f"{path}.uri", "Canonical AssetRef URI must use asset://, https:// or ipfs://, not an engine-specific address.", "engine_coupling")
+                        authority = ""
+                    if scheme not in {"asset", "https", "ipfs"} or not authority:
+                        _issue(errors, f"{path}.uri", "Canonical AssetRef URI must use asset://, https:// or ipfs:// with a non-empty authority.", "engine_coupling")
                 if not isinstance(record.get("media_type"), str) or _MEDIA_TYPE_RE.fullmatch(record.get("media_type", "").lower()) is None:
                     _issue(errors, f"{path}.media_type", "media_type must be a valid type/subtype media type.", "invalid_media_type")
                 if not isinstance(record.get("content_sha256"), str) or _SHA256_RE.fullmatch(record.get("content_sha256", "")) is None:
