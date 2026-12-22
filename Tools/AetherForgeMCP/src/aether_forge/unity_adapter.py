@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 from pathlib import Path, PurePosixPath
@@ -142,6 +143,55 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
     else:
         warnings.append("Brak ProjectSettings/ProjectVersion.txt; wersja Unity jest nieznana.")
 
+    dependencies: list[dict[str, str | None]] = []
+    manifest_path = root / "Packages" / "manifest.json"
+    lock_path = root / "Packages" / "packages-lock.json"
+    requested: dict[str, str] = {}
+    resolved: dict[str, dict[str, Any]] = {}
+    if manifest_path.is_file() and not manifest_path.is_symlink():
+        try:
+            if manifest_path.stat().st_size > MAX_TEXT_BYTES:
+                warnings.append("Packages/manifest.json przekracza limit odczytu tekstu.")
+            else:
+                manifest_data = json.loads(manifest_path.read_text(encoding="utf-8"))
+                package_values = manifest_data.get("dependencies") if isinstance(manifest_data, dict) else None
+                if not isinstance(package_values, dict):
+                    warnings.append("Packages/manifest.json nie zawiera obiektu dependencies.")
+                else:
+                    for package_name, package_version in package_values.items():
+                        if isinstance(package_name, str) and isinstance(package_version, str):
+                            requested[package_name] = package_version
+                        else:
+                            warnings.append("Packages/manifest.json zawiera nieprawidłową zależność.")
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            warnings.append("Nie można poprawnie odczytać Packages/manifest.json.")
+    else:
+        warnings.append("Brak Packages/manifest.json; zależności pakietów są nieznane.")
+    if lock_path.is_file() and not lock_path.is_symlink():
+        try:
+            if lock_path.stat().st_size > MAX_TEXT_BYTES:
+                warnings.append("Packages/packages-lock.json przekracza limit odczytu tekstu.")
+            else:
+                lock_data = json.loads(lock_path.read_text(encoding="utf-8"))
+                lock_values = lock_data.get("dependencies") if isinstance(lock_data, dict) else None
+                if isinstance(lock_values, dict):
+                    resolved = {
+                        name: value for name, value in lock_values.items()
+                        if isinstance(name, str) and isinstance(value, dict)
+                    }
+                else:
+                    warnings.append("Packages/packages-lock.json nie zawiera obiektu dependencies.")
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            warnings.append("Nie można poprawnie odczytać Packages/packages-lock.json.")
+    for package_name, package_version in sorted(requested.items()):
+        lock_entry = resolved.get(package_name, {})
+        resolved_version = lock_entry.get("version") if isinstance(lock_entry.get("version"), str) else None
+        source = lock_entry.get("source") if isinstance(lock_entry.get("source"), str) else None
+        dependencies.append({
+            "name": package_name, "requested": package_version,
+            "resolved": resolved_version, "source": source,
+        })
+
     owners: dict[str, list[str]] = {}
     for path in files:
         if path.name.endswith(".meta"):
@@ -152,11 +202,15 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
 
     assets: list[dict[str, Any]] = []
     missing_refs: list[dict[str, str]] = []
+    unknown_types: dict[str, int] = {}
     for path in files:
         if path.name.endswith(".meta"):
             continue
         relative = path.relative_to(root).as_posix()
         kind = ASSET_TYPES.get(path.suffix.lower())
+        if relative.startswith("Assets/") and not path.name.endswith(".meta") and not kind:
+            extension = path.suffix.lower() or "<no-extension>"
+            unknown_types[extension] = unknown_types.get(extension, 0) + 1
         try:
             size = path.stat().st_size
             if kind:
@@ -192,6 +246,11 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
         "warnings": sorted(set(warnings)),
         "project": {"root_name": root.name, "unity_version": version, "read_only": True},
         "assets": assets,
+        "dependencies": dependencies,
+        "unknown_asset_types": [
+            {"extension": extension, "count": count}
+            for extension, count in sorted(unknown_types.items())
+        ],
         "integrity": {"guid_conflicts": conflicts, "missing_references": missing_refs},
         "stats": {
             "file_count": len(files), "asset_count": len(assets),
