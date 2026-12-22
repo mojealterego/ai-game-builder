@@ -447,7 +447,12 @@ def _parameter_value_matches(parameter_type: str, value: Any) -> bool:
     if parameter_type == "integer":
         return isinstance(value, int) and not isinstance(value, bool)
     if parameter_type == "number":
-        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+        if not isinstance(value, (int, float)) or isinstance(value, bool):
+            return False
+        try:
+            return math.isfinite(float(value))
+        except (OverflowError, ValueError):
+            return False
     if parameter_type == "boolean":
         return isinstance(value, bool)
     if parameter_type == "object":
