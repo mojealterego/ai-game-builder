@@ -991,15 +991,26 @@ class MigrationAndInteropTests(unittest.TestCase):
         with self.assertRaises(IRValidationError):
             import_aef001_validation_payloads(full_document, payloads)
 
-    def test_aef001_import_requires_existing_graph_asset_world_and_profile_records(self):
+    def test_aef001_import_requires_existing_scene_asset_world_and_profile_records(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
-        payloads["narrative_graphs"][0]["graph_id"] = "missing-graph"
+        payloads["narrative_graphs"][0]["graph_id"] = "new-graph"
+        payloads["narrative_graphs"][0]["scene_id"] = "missing-scene"
         with self.assertRaises(IRValidationError):
             import_aef001_validation_payloads(full_document, payloads)
 
         payloads = export_aef001_validation_payloads(full_document)
         payloads["world_sectors"][0]["sector_id"] = "missing-world"
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(full_document, payloads)
+
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["android_profiles"][0]["profile_id"] = "missing-profile"
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(full_document, payloads)
+
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["asset_preflights"][0]["asset_id"] = "missing-asset"
         with self.assertRaises(IRValidationError):
             import_aef001_validation_payloads(full_document, payloads)
 
