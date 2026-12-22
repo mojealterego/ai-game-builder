@@ -43,9 +43,9 @@ class NarrativePortIR:
 
     def __post_init__(self) -> None:
         _require_id(self.id, "NarrativePortIR.id")
-        if self.direction not in _PORT_DIRECTIONS:
+        if not isinstance(self.direction, str) or self.direction not in _PORT_DIRECTIONS:
             raise ValueError("NarrativePortIR.direction must be input or output.")
-        if self.data_type not in _PORT_TYPES:
+        if not isinstance(self.data_type, str) or self.data_type not in _PORT_TYPES:
             raise ValueError(f"Unsupported narrative port data type {self.data_type!r}.")
         if not isinstance(self.required, bool):
             raise ValueError("NarrativePortIR.required must be boolean.")
@@ -71,7 +71,7 @@ class NarrativeNodeIR:
 
     def __post_init__(self) -> None:
         _require_id(self.id, "NarrativeNodeIR.id")
-        if self.kind not in _NODE_KINDS:
+        if not isinstance(self.kind, str) or self.kind not in _NODE_KINDS:
             raise ValueError(f"Unsupported narrative node kind {self.kind!r}.")
         if not isinstance(self.ports, tuple) or any(not isinstance(port, NarrativePortIR) for port in self.ports):
             raise ValueError("NarrativeNodeIR.ports must be a tuple of NarrativePortIR values.")
@@ -188,7 +188,7 @@ class NarrativeGraphIR:
             {"id", "scene_id", "kind", "start_node_id", "nodes", "edges", "metadata"},
             {"id", "scene_id", "kind", "start_node_id", "nodes", "edges"},
         )
-        if value["kind"] != "narrative":
+        if not isinstance(value["kind"], str) or value["kind"] != "narrative":
             raise ValueError("NarrativeGraphIR can only parse graph records with kind='narrative'.")
         if not isinstance(value["nodes"], list) or not isinstance(value["edges"], list):
             raise ValueError("NarrativeGraphIR nodes and edges must be arrays.")
