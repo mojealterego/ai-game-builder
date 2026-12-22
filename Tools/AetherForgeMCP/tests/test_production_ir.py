@@ -448,6 +448,12 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any("succeeded task" in error["message"] for error in result["errors"]))
 
+    def test_provenance_license_must_match_asset_ref_license(self):
+        document = valid_document()
+        document["provenance"][0]["license"] = "GPL-3.0"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "provenance_license_mismatch" for error in result["errors"]))
+
     def test_provenance_hash_must_match_asset_content_hash(self):
         document = valid_document()
         document["provenance"][0]["content_sha256"] = "b" * 64
