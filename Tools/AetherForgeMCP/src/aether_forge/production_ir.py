@@ -230,25 +230,61 @@ def migrate_document(document: Any) -> dict[str, Any]:
             "path": "$",
             "message": "Legacy 0.9.0 documents must use assets and narrative_graphs, not current field names.",
         }])
+    for collection in ("worlds", "scenes", "entities", "components", "assets", "narrative_graphs",
+                       "build_profiles", "agent_tasks", "provenance"):
+        if collection in migrated and not isinstance(migrated[collection], list):
+            raise IRValidationError([{
+                "code": "invalid_legacy_collection",
+                "path": f"$.{collection}",
+                "message": "Legacy collection must be an array.",
+            }])
 
     migrated["asset_refs"] = migrated.pop("assets", [])
     migrated["graphs"] = migrated.pop("narrative_graphs", [])
     for scene in migrated.get("scenes", []):
         if isinstance(scene, dict) and "graph_id" in scene:
             legacy_graph_id = scene.pop("graph_id")
-            scene["graph_ids"] = [legacy_graph_id] if isinstance(legacy_graph_id, str) else list(legacy_graph_id)
+            if legacy_graph_id is None:
+                scene["graph_ids"] = []
+            elif isinstance(legacy_graph_id, str):
+                scene["graph_ids"] = [legacy_graph_id]
+            elif isinstance(legacy_graph_id, list) and all(isinstance(item, str) for item in legacy_graph_id):
+                scene["graph_ids"] = list(legacy_graph_id)
+            else:
+                raise IRValidationError([{
+                    "code": "invalid_legacy_graph_reference",
+                    "path": "$.scenes.graph_id",
+                    "message": "Legacy graph_id must be a string, an array of strings, or null.",
+                }])
     for component in migrated.get("components", []):
         if isinstance(component, dict):
             component.setdefault("schema_version", "1.0.0")
             component.setdefault("parameters", [])
             component.setdefault("asset_ref_ids", [])
-    for graph in migrated.get("graphs", []):
+    for graph_index, graph in enumerate(migrated.get("graphs", [])):
         if not isinstance(graph, dict):
-            continue
+            raise IRValidationError([{
+                "code": "invalid_legacy_graph",
+                "path": f"$.graphs[{graph_index}]",
+                "message": "Legacy graph must be an object.",
+            }])
         graph.setdefault("kind", "narrative")
         nodes = graph.get("nodes", [])
+        edges = graph.get("edges", [])
+        if not isinstance(nodes, list) or not isinstance(edges, list):
+            raise IRValidationError([{
+                "code": "invalid_legacy_graph_collections",
+                "path": f"$.graphs[{graph_index}]",
+                "message": "Legacy graph nodes and edges must be arrays.",
+            }])
         start_nodes = []
         for node in nodes:
+            if not isinstance(node, dict):
+                raise IRValidationError([{
+                    "code": "invalid_legacy_node",
+                    "path": f"$.graphs[{graph_index}].nodes",
+                    "message": "Legacy graph nodes must be objects.",
+                }])
             if not isinstance(node, dict):
                 continue
             node_kind = node.get("kind", "scene")
@@ -267,9 +303,13 @@ def migrate_document(document: Any) -> dict[str, Any]:
             node.setdefault("config", {})
         if graph.get("start_node_id") is None and len(start_nodes) == 1:
             graph["start_node_id"] = start_nodes[0]
-        for index, edge in enumerate(graph.get("edges", [])):
+        for index, edge in enumerate(edges):
             if not isinstance(edge, dict):
-                continue
+                raise IRValidationError([{
+                    "code": "invalid_legacy_edge",
+                    "path": f"$.graphs[{graph_index}].edges[{index}]",
+                    "message": "Legacy graph edges must be objects.",
+                }])
             edge.setdefault("id", f"{graph.get('id', 'graph')}:edge:{index}")
             if "source" in edge:
                 edge["source_node_id"] = edge.pop("source")
@@ -872,9 +912,22 @@ def validate_document(document: Any) -> dict[str, Any]:
         entity = entities.get(entity_id_ref) if isinstance(entity_id_ref, str) else None
         if entity is not None and component_id not in entity.get("component_ids", []):
             _issue(errors, f"$.components[{component_id}].entity_id", "Owning entity does not list this component in component_ids.", "relationship_mismatch")
+    task_idempotency_keys: dict[str, str] = {}
     for task_id, task in agent_tasks.items():
-        if not isinstance(task.get("status"), str) or task.get("status") not in _TASK_STATUSES:
-            continue
+        idempotency_key = task.get("idempotency_key")
+        if idempotency_key is not None:
+            if isinstance(idempotency_key, str) and idempotency_key in task_idempotency_keys:
+                _issue(errors, f"$.agent_tasks[{task_id}].idempotency_key",
+                       f"Idempotency key is already used by task {task_idempotency_keys[idempotency_key]!r}.",
+                       "duplicate_idempotency_key")
+            elif isinstance(idempotency_key, str):
+                task_idempotency_keys[idempotency_key] = task_id
+    for provenance_id, provenance_record in provenance.items():
+        asset_id = provenance_record.get("asset_ref_id")
+        asset_record = assets.get(asset_id) if isinstance(asset_id, str) else None
+        if asset_record is not None and provenance_record.get("content_sha256") != asset_record.get("content_sha256"):
+            _issue(errors, f"$.provenance[{provenance_id}].content_sha256",
+                   "Provenance content hash must match the referenced AssetRef.", "provenance_hash_mismatch")
     _validate_task_dependencies(agent_tasks, errors)
 
     return {
