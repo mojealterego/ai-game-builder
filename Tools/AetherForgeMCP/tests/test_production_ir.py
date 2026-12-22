@@ -288,6 +288,7 @@ class CanonicalSchemaTests(unittest.TestCase):
         self.assertEqual(set(schema["required"]), required)
         self.assertEqual(schema["properties"]["schema_version"]["const"], CURRENT_SCHEMA_VERSION)
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["cycle_policy"]["enum"], ["forbidden", "allowed"])
+        self.assertEqual(schema["$defs"]["Graph"]["properties"]["nodes"]["minItems"], 1)
 
     def test_valid_document_has_expected_record_counts(self):
         result = validate_document(valid_document())
@@ -511,6 +512,39 @@ class CanonicalSchemaTests(unittest.TestCase):
 
 
 class GraphValidationTests(unittest.TestCase):
+    def test_empty_graph_is_rejected(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"] = []
+        document["graphs"][0]["edges"] = []
+        result = validate_document(document)
+        self.assertTrue(any(error["path"].endswith(".nodes") for error in result["errors"]))
+
+    def test_state_graph_requires_an_initial_state(self):
+        document = self._cyclic_state_graph_document()
+        document["graphs"][0].pop("start_node_id")
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "missing_field" for error in result["errors"]))
+
+    def test_logic_graph_without_start_uses_all_source_nodes_for_reachability(self):
+        document = valid_document()
+        graph = document["graphs"][0]
+        graph["kind"] = "logic"
+        graph.pop("start_node_id")
+        graph["nodes"] = [
+            {"id": "source-a", "kind": "data", "ports": [{"id": "out", "direction": "output", "data_type": "number"}]},
+            {"id": "source-b", "kind": "data", "ports": [{"id": "out", "direction": "output", "data_type": "number"}]},
+            {"id": "target", "kind": "data", "ports": [
+                {"id": "a", "direction": "input", "data_type": "number"},
+                {"id": "b", "direction": "input", "data_type": "number"},
+            ]},
+        ]
+        graph["edges"] = [
+            {"id": "edge-a", "source_node_id": "source-a", "source_port_id": "out", "target_node_id": "target", "target_port_id": "a"},
+            {"id": "edge-b", "source_node_id": "source-b", "source_port_id": "out", "target_node_id": "target", "target_port_id": "b"},
+        ]
+        result = validate_document(document)
+        self.assertTrue(result["valid"], result["errors"])
+
     def test_graph_ports_and_acyclic_edges_are_valid(self):
         result = validate_document(valid_document())
         self.assertTrue(result["valid"], result["errors"])
