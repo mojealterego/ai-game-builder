@@ -258,6 +258,52 @@ class UnityAdapterTests(unittest.TestCase):
             self.assertTrue(result["valid"])
             self.assertTrue(any("InterruptedError" in warning for warning in result["warnings"]))
 
+    def test_hex_identifier_without_guid_key_is_not_a_reference(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Assets" / "Scene.unity").write_text("custom_id: " + "e" * 32)
+            result = inspect_unity_project(str(root))
+            self.assertEqual(result["stats"]["missing_reference_count"], 0)
+
+    def test_timeout_during_asset_hash_fails_inventory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            with patch.object(unity_adapter, "_hash", side_effect=TimeoutError("timeout")):
+                result = inspect_unity_project(str(root))
+            self.assertFalse(result["valid"])
+            self.assertIn("timeout", result["errors"][0])
+
+    def test_dry_run_rejects_operation_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            operations = [
+                {"action": "create_asset", "path": f"Assets/New{index}.asset", "content_sha256": "a" * 64}
+                for index in range(2)
+            ]
+            with patch.object(unity_adapter, "MAX_PLAN_OPERATIONS", 1):
+                result = plan_unity_changes(str(root), operations)
+            self.assertFalse(result["valid"])
+            self.assertIn("limit", result["errors"][0])
+            self.assertFalse(result["executed"])
+
+    def test_dry_run_never_changes_project_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            before = {
+                path.relative_to(root).as_posix(): path.read_bytes()
+                for path in root.rglob("*") if path.is_file()
+            }
+            result = plan_unity_changes(str(root), [
+                {"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "a" * 64},
+                {"action": "replace_asset", "path": "Assets/Player.cs", "content_sha256": "b" * 64},
+            ])
+            after = {
+                path.relative_to(root).as_posix(): path.read_bytes()
+                for path in root.rglob("*") if path.is_file()
+            }
+            self.assertTrue(result["valid"])
+            self.assertEqual(before, after)
+
     def test_invalid_operation_shapes_and_actions(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.make_project(Path(tmp) / "Game")
