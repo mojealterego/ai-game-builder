@@ -471,8 +471,8 @@ def _parameter_value_matches(parameter_type: str, value: Any) -> bool:
 
 def _validate_parameters(component: dict[str, Any], path: str, errors: list[dict[str, str]]) -> None:
     parameters = component.get("parameters", [])
-    if not isinstance(parameters, list):
-        _issue(errors, f"{path}.parameters", "Expected an array.", "type_error")
+    if not isinstance(parameters, list) or len(parameters) > MAX_COLLECTION_ITEMS:
+        _issue(errors, f"{path}.parameters", f"Expected an array of at most {MAX_COLLECTION_ITEMS} parameters.", "type_error")
         return
     names: set[str] = set()
     for index, parameter in enumerate(parameters):
@@ -588,8 +588,8 @@ def _validate_graph(
             _issue(errors, f"{node_path}.config", "Node config must be an object.", "type_error")
 
         ports_raw = node.get("ports")
-        if not isinstance(ports_raw, list):
-            _issue(errors, f"{node_path}.ports", "Ports must be an array.", "type_error")
+        if not isinstance(ports_raw, list) or len(ports_raw) > MAX_COLLECTION_ITEMS:
+            _issue(errors, f"{node_path}.ports", f"Ports must be an array of at most {MAX_COLLECTION_ITEMS} items.", "type_error")
             continue
         port_map: dict[str, dict[str, Any]] = {}
         for port_index, port in enumerate(ports_raw):
@@ -758,8 +758,8 @@ def validate_document(document: Any) -> dict[str, Any]:
             _issue(errors, "$.project.description", "description must be text.", "type_error")
         if "tags" in project:
             tags = project["tags"]
-            if not isinstance(tags, list) or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
-                _issue(errors, "$.project.tags", "tags must be an array of non-empty strings.", "type_error")
+            if not isinstance(tags, list) or len(tags) > MAX_COLLECTION_ITEMS or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
+                _issue(errors, "$.project.tags", f"tags must be an array of at most {MAX_COLLECTION_ITEMS} non-empty strings.", "type_error")
         if "metadata" in project and not isinstance(project["metadata"], dict):
             _issue(errors, "$.project.metadata", "metadata must be an object.", "type_error")
     else:
@@ -839,9 +839,9 @@ def validate_document(document: Any) -> dict[str, Any]:
                     except ValueError:
                         scheme = ""
                         authority = ""
-                    if scheme not in {"asset", "https", "ipfs"} or not authority:
+                    if scheme not in {"asset", "https", "ipfs"} or not authority or parsed_uri.scheme != scheme:
                         _issue(errors, f"{path}.uri", "Canonical AssetRef URI must use asset://, https:// or ipfs:// with a non-empty authority.", "engine_coupling")
-                if not isinstance(record.get("media_type"), str) or _MEDIA_TYPE_RE.fullmatch(record.get("media_type", "").lower()) is None:
+                if not isinstance(record.get("media_type"), str) or _MEDIA_TYPE_RE.fullmatch(record.get("media_type", "")) is None:
                     _issue(errors, f"{path}.media_type", "media_type must be a valid type/subtype media type.", "invalid_media_type")
                 if not isinstance(record.get("content_sha256"), str) or _SHA256_RE.fullmatch(record.get("content_sha256", "")) is None:
                     _issue(errors, f"{path}.content_sha256", "content_sha256 must be a lowercase SHA-256 hex digest.", "invalid_hash")
@@ -891,9 +891,10 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _issue(errors, f"{path}.prompt", "prompt must be text.", "type_error")
                 if "human_modifications" in record and (
                     not isinstance(record["human_modifications"], list)
+                    or len(record["human_modifications"]) > MAX_COLLECTION_ITEMS
                     or any(not isinstance(value, str) for value in record["human_modifications"])
                 ):
-                    _issue(errors, f"{path}.human_modifications", "human_modifications must be an array of strings.", "type_error")
+                    _issue(errors, f"{path}.human_modifications", f"human_modifications must be an array of at most {MAX_COLLECTION_ITEMS} strings.", "type_error")
 
     for world_id, world in worlds.items():
         for scene_id in _check_id_list(world.get("scene_ids"), f"$.worlds[{world_id}].scene_ids", errors):
