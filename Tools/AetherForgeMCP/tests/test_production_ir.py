@@ -411,6 +411,18 @@ class CanonicalSchemaTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertTrue(any(error["path"].endswith(".parameters") for error in result["errors"]))
 
+    def test_asset_uri_rejects_invalid_ports(self):
+        for uri in (
+            "https://example.test:99999/player.glb",
+            "https://example.test:not-a-port/player.glb",
+            "asset://characters:12:34/player.glb",
+        ):
+            document = valid_document()
+            document["asset_refs"][0]["uri"] = uri
+            result = validate_document(document)
+            self.assertFalse(result["valid"], uri)
+            self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]), uri)
+
     def test_asset_uri_rejects_embedded_credentials_query_and_fragment(self):
         for uri in (
             "https://user:secret@example.test/player.glb",
