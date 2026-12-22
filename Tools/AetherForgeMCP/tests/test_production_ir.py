@@ -982,6 +982,17 @@ class MigrationAndInteropTests(unittest.TestCase):
         self.assertTrue(validate_document(migrated)["valid"])
         self.assertEqual(migrated["schema_version"], CURRENT_SCHEMA_VERSION)
 
+    def test_migration_rejects_invalid_current_and_legacy_documents(self):
+        current = valid_document()
+        current["graphs"][0]["edges"] = []
+        with self.assertRaises(IRValidationError):
+            migrate_document(current)
+
+        legacy = self.legacy_document()
+        legacy["project"]["name"] = ""
+        with self.assertRaises(IRValidationError):
+            migrate_document(legacy)
+
     def test_unsupported_schema_version_is_rejected(self):
         document = valid_document()
         document["schema_version"] = "2.0.0"
