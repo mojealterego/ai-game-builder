@@ -906,12 +906,14 @@ def validate_document(document: Any) -> dict[str, Any]:
                 else:
                     try:
                         parsed_uri = urlsplit(uri)
+                        raw_scheme = uri.partition(":")[0]
                         scheme = parsed_uri.scheme.lower()
                         authority = parsed_uri.netloc
                         hostname = parsed_uri.hostname
                         port = parsed_uri.port
                         has_credentials = parsed_uri.username is not None or parsed_uri.password is not None
                     except ValueError:
+                        raw_scheme = ""
                         scheme = ""
                         authority = ""
                         hostname = None
@@ -922,7 +924,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                         scheme not in {"asset", "https", "ipfs"}
                         or not authority
                         or not hostname
-                        or parsed_uri.scheme != scheme
+                        or raw_scheme != scheme
                         or not uri.isascii()
                         or uri_has_controls
                         or has_credentials
