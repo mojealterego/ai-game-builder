@@ -316,7 +316,8 @@
         },
         "uri": {
           "type": "string",
-          "pattern": "^(asset|https|ipfs)://[^/]+(?:/.*)?$"
+          "pattern": "^(?:asset|https|ipfs)://(?![^/?#]*@)[A-Za-z0-9._~:%\\-\\[\\]]+(?::[0-9]+)?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/\\-]*)?$",
+          "maxLength": 4096
         },
         "media_type": {
           "type": "string",
