@@ -1214,9 +1214,18 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
     graph_index = {item["id"]: item for item in result["graphs"]}
     profile_index = {item["id"]: item for item in result["build_profiles"]}
     asset_index = {item["id"]: item for item in result["asset_refs"]}
+    imported_world_ids: set[str] = set()
+    imported_profile_ids: set[str] = set()
+    imported_asset_ids: set[str] = set()
+    imported_graph_ids: set[str] = set()
 
     for index, budget in enumerate(sections["world_sectors"]):
         world_id = budget.get("sector_id")
+        if isinstance(world_id, str) and world_id in imported_world_ids:
+            _issue(payload_errors, f"$.world_sectors[{index}].sector_id", "Duplicate sector_id in AEF-001 import bundle.", "duplicate_reference")
+            continue
+        if isinstance(world_id, str):
+            imported_world_ids.add(world_id)
         world = world_index.get(world_id) if isinstance(world_id, str) else None
         if world is None:
             _issue(payload_errors, f"$.world_sectors[{index}].sector_id", "sector_id must resolve to an existing World.", "unresolved_reference")
@@ -1228,6 +1237,11 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
 
     for index, profile in enumerate(sections["android_profiles"]):
         profile_id = profile.get("profile_id")
+        if isinstance(profile_id, str) and profile_id in imported_profile_ids:
+            _issue(payload_errors, f"$.android_profiles[{index}].profile_id", "Duplicate profile_id in AEF-001 import bundle.", "duplicate_reference")
+            continue
+        if isinstance(profile_id, str):
+            imported_profile_ids.add(profile_id)
         target = profile_index.get(profile_id) if isinstance(profile_id, str) else None
         if target is None:
             _issue(payload_errors, f"$.android_profiles[{index}].profile_id", "profile_id must resolve to an existing BuildProfile.", "unresolved_reference")
@@ -1236,6 +1250,11 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
 
     for index, preflight in enumerate(sections["asset_preflights"]):
         asset_id = preflight.get("asset_id")
+        if isinstance(asset_id, str) and asset_id in imported_asset_ids:
+            _issue(payload_errors, f"$.asset_preflights[{index}].asset_id", "Duplicate asset_id in AEF-001 import bundle.", "duplicate_reference")
+            continue
+        if isinstance(asset_id, str):
+            imported_asset_ids.add(asset_id)
         target = asset_index.get(asset_id) if isinstance(asset_id, str) else None
         if target is None:
             _issue(payload_errors, f"$.asset_preflights[{index}].asset_id", "asset_id must resolve to an existing AssetRef.", "unresolved_reference")
@@ -1244,6 +1263,11 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
 
     for index, graph_payload in enumerate(sections["narrative_graphs"]):
         graph_id = graph_payload.get("graph_id")
+        if isinstance(graph_id, str) and graph_id in imported_graph_ids:
+            _issue(payload_errors, f"$.narrative_graphs[{index}].graph_id", "Duplicate graph_id in AEF-001 import bundle.", "duplicate_reference")
+            continue
+        if isinstance(graph_id, str):
+            imported_graph_ids.add(graph_id)
         target = graph_index.get(graph_id) if isinstance(graph_id, str) else None
         if target is None:
             scene_id = graph_payload.get("scene_id")
