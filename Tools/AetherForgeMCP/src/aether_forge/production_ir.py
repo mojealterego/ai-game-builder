@@ -8,6 +8,7 @@ import math
 import re
 import unicodedata
 from collections import defaultdict, deque
+from types import MappingProxyType
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -44,7 +45,7 @@ ROOT_KEYS = {
     "asset_refs", "graphs", "build_profiles", "agent_tasks", "provenance",
 }
 
-ENGINE_MAPPING_CONTRACTS: dict[str, dict[str, Any]] = {
+_ENGINE_MAPPING_CONTRACT_DATA: dict[str, dict[str, Any]] = {
     "unity": {
         "contract_version": "1.0.0",
         "mappings": {
@@ -94,6 +95,15 @@ ENGINE_MAPPING_CONTRACTS: dict[str, dict[str, Any]] = {
         "constraints": ["Do not rely on unstable filesystem paths as resource identity.", "Preserve canonical identifiers alongside native resource UIDs."],
     },
 }
+
+ENGINE_MAPPING_CONTRACTS = MappingProxyType({
+    engine: MappingProxyType({
+        "contract_version": contract["contract_version"],
+        "mappings": MappingProxyType(dict(contract["mappings"])),
+        "constraints": tuple(contract["constraints"]),
+    })
+    for engine, contract in _ENGINE_MAPPING_CONTRACT_DATA.items()
+})
 
 
 class IRValidationError(ValueError):
@@ -1154,7 +1164,13 @@ def get_engine_mapping_contract(engine: str) -> dict[str, Any]:
     """Return a copy of the documented IR-to-engine mapping contract."""
     if not isinstance(engine, str) or engine not in ENGINE_MAPPING_CONTRACTS:
         raise ValueError(f"Unsupported engine {engine!r}; expected unity, unreal or godot.")
-    return copy.deepcopy({"engine": engine, **ENGINE_MAPPING_CONTRACTS[engine]})
+    contract = ENGINE_MAPPING_CONTRACTS[engine]
+    return {
+        "engine": engine,
+        "contract_version": contract["contract_version"],
+        "mappings": dict(contract["mappings"]),
+        "constraints": list(contract["constraints"]),
+    }
 
 
 def build_engine_export_plan(document: Any, engine: str) -> dict[str, Any]:
