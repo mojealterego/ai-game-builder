@@ -958,6 +958,16 @@ class MigrationAndInteropTests(unittest.TestCase):
             self.assertEqual(first["execution"], "not_performed")
             self.assertEqual(first["records"]["scene_ids"], ["scene-main"])
 
+    def test_engine_mapping_contracts_are_immutable_and_return_detached_copies(self):
+        with self.assertRaises(TypeError):
+            ENGINE_MAPPING_CONTRACTS["unity"]["mappings"]["Project"] = "mutated"
+        copy_contract = get_engine_mapping_contract("unity")
+        copy_contract["mappings"]["Project"] = "caller mutation"
+        copy_contract["constraints"].append("caller mutation")
+        fresh_contract = get_engine_mapping_contract("unity")
+        self.assertNotEqual(fresh_contract["mappings"]["Project"], "caller mutation")
+        self.assertNotIn("caller mutation", fresh_contract["constraints"])
+
     def test_unknown_engine_mapping_is_rejected(self):
         with self.assertRaises(ValueError):
             get_engine_mapping_contract("unknown")
