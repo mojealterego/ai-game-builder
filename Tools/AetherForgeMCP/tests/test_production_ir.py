@@ -237,6 +237,12 @@ class NarrativeIRModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             NarrativeGraphIR.from_record(record)
 
+    def test_narrative_ir_config_byte_budget_includes_json_structure_overhead(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][1]["config"] = {"x": "x" * (MAX_DOCUMENT_BYTES - 4)}
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
     def test_narrative_ir_config_rejects_size_limit_overflow(self):
         record = valid_document()["graphs"][0]
         record["nodes"][1]["config"] = {"large": "x" * (MAX_DOCUMENT_BYTES + 1)}
