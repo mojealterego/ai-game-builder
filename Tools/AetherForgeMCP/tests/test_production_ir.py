@@ -2,6 +2,7 @@ import copy
 import json
 import random
 import unittest
+from pathlib import Path
 
 from aether_forge.narrative_ir import (
     NarrativeGraphIR,
@@ -16,6 +17,7 @@ from aether_forge.production_ir import (
     IRValidationError,
     MAX_DOCUMENT_BYTES,
     MAX_JSON_DEPTH,
+    SCHEMA_URI,
     build_engine_export_plan,
     canonical_json,
     canonical_sha256,
@@ -235,6 +237,18 @@ class NarrativeIRModelTests(unittest.TestCase):
             NarrativeEdgeIR("edge-x", "start", "", "end", "in")
 
 class CanonicalSchemaTests(unittest.TestCase):
+    def test_published_json_schema_matches_runtime_contract(self):
+        schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        self.assertEqual(schema["$schema"], "https://json-schema.org/draft/2020-12/schema")
+        self.assertEqual(schema["$id"], SCHEMA_URI)
+        required = {
+            "schema_version", "project", "worlds", "scenes", "entities", "components",
+            "asset_refs", "graphs", "build_profiles", "agent_tasks", "provenance",
+        }
+        self.assertEqual(set(schema["required"]), required)
+        self.assertEqual(schema["properties"]["schema_version"]["const"], CURRENT_SCHEMA_VERSION)
+
     def test_valid_document_has_expected_record_counts(self):
         result = validate_document(valid_document())
         self.assertTrue(result["valid"], result["errors"])
@@ -594,6 +608,14 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_unsupported_schema_version_is_rejected(self):
         document = valid_document()
         document["schema_version"] = "2.0.0"
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
+    def test_migration_depth_guard_runs_before_deep_copy(self):
+        nested = {"value": "ok"}
+        for _ in range(MAX_JSON_DEPTH + 4):
+            nested = {"value": nested}
+        document = {"schema_version": "0.9.0", "nested": nested}
         with self.assertRaises(IRValidationError):
             migrate_document(document)
 
