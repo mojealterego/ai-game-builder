@@ -205,7 +205,11 @@ def parse_document_json(source: str) -> dict[str, Any]:
     """Parse strict JSON, rejecting duplicate keys, non-finite numbers and oversized input."""
     if not isinstance(source, str):
         raise TypeError("JSON source must be a string.")
-    if len(source.encode("utf-8", errors="strict")) > MAX_DOCUMENT_BYTES:
+    try:
+        source_size = len(source.encode("utf-8", errors="strict"))
+    except UnicodeEncodeError as exc:
+        raise ValueError("JSON source contains invalid Unicode text.") from exc
+    if source_size > MAX_DOCUMENT_BYTES:
         raise ValueError(f"JSON input exceeds {MAX_DOCUMENT_BYTES} bytes.")
     try:
         value = json.loads(
