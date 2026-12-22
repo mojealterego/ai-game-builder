@@ -5,9 +5,11 @@ Semantic graph validation is performed by production_ir.validate_document.
 """
 from __future__ import annotations
 
-import copy
+import math
 import re
+import unicodedata
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, Mapping
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
@@ -20,6 +22,55 @@ _PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", 
 def _require_id(value: Any, field_name: str) -> str:
     if not isinstance(value, str) or _ID_RE.fullmatch(value) is None:
         raise ValueError(f"{field_name} must be a canonical non-empty IR identifier.")
+    return value
+
+
+def _freeze_json(value: Any, *, path: str = "$", depth: int = 0, count: list[int] | None = None) -> Any:
+    if count is None:
+        count = [0]
+    count[0] += 1
+    if count[0] > 100_000:
+        raise ValueError("Narrative IR config exceeds 100,000 JSON values.")
+    if depth > 64:
+        raise ValueError("Narrative IR config exceeds maximum JSON depth 64.")
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalised = unicodedata.normalize("NFC", value)
+        normalised.encode("utf-8", errors="strict")
+        return normalised
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"Narrative IR config contains a non-finite number at {path}.")
+        return 0.0 if value == 0.0 else value
+    if isinstance(value, (list, tuple)):
+        return tuple(
+            _freeze_json(item, path=f"{path}[{index}]", depth=depth + 1, count=count)
+            for index, item in enumerate(value)
+        )
+    if isinstance(value, Mapping):
+        frozen: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"Narrative IR config key at {path} must be a string.")
+            normalised_key = unicodedata.normalize("NFC", key)
+            normalised_key.encode("utf-8", errors="strict")
+            if normalised_key in frozen:
+                raise ValueError(f"Narrative IR config keys collide after Unicode NFC normalization at {path}.")
+            frozen[normalised_key] = _freeze_json(
+                item, path=f"{path}.{normalised_key}", depth=depth + 1, count=count
+            )
+        return MappingProxyType(frozen)
+    raise ValueError(f"Narrative IR config contains unsupported value {type(value).__name__} at {path}.")
+
+
+def _thaw_json(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw_json(item) for key, item in value.items()}
+    if isinstance(value, tuple):
+        return [_thaw_json(item) for item in value]
     return value
 
 
@@ -89,6 +140,7 @@ class NarrativeNodeIR:
             raise ValueError("NarrativeNodeIR asset references must be unique.")
         if not isinstance(self.config, Mapping):
             raise ValueError("NarrativeNodeIR.config must be an object.")
+        object.__setattr__(self, "config", _freeze_json(self.config, path="$.config"))
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "NarrativeNodeIR":
@@ -108,7 +160,7 @@ class NarrativeNodeIR:
             tuple(NarrativePortIR.from_record(port) for port in value["ports"]),
             value.get("component_id"),
             tuple(raw_asset_ids),
-            copy.deepcopy(value.get("config", {})),
+            value.get("config", {}),
         )
 
     def to_record(self) -> dict[str, Any]:
@@ -117,7 +169,7 @@ class NarrativeNodeIR:
             "kind": self.kind,
             "ports": [port.to_record() for port in self.ports],
             "asset_ref_ids": list(self.asset_ref_ids),
-            "config": copy.deepcopy(dict(self.config)),
+            "config": _thaw_json(self.config),
         }
         if self.component_id is not None:
             result["component_id"] = self.component_id
@@ -184,6 +236,7 @@ class NarrativeGraphIR:
             raise ValueError("NarrativeGraphIR edge IDs must be unique.")
         if not isinstance(self.metadata, Mapping):
             raise ValueError("NarrativeGraphIR.metadata must be an object.")
+        object.__setattr__(self, "metadata", _freeze_json(self.metadata, path="$.metadata"))
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "NarrativeGraphIR":
@@ -202,7 +255,7 @@ class NarrativeGraphIR:
             value["start_node_id"],
             tuple(NarrativeNodeIR.from_record(node) for node in value["nodes"]),
             tuple(NarrativeEdgeIR.from_record(edge) for edge in value["edges"]),
-            copy.deepcopy(value.get("metadata", {})),
+            value.get("metadata", {}),
             value.get("cycle_policy", "forbidden"),
         )
 
@@ -215,5 +268,5 @@ class NarrativeGraphIR:
             "cycle_policy": self.cycle_policy,
             "nodes": [node.to_record() for node in self.nodes],
             "edges": [edge.to_record() for edge in self.edges],
-            "metadata": copy.deepcopy(dict(self.metadata)),
+            "metadata": _thaw_json(self.metadata),
         }
