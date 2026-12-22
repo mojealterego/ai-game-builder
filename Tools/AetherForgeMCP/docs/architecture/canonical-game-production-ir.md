@@ -68,6 +68,12 @@ Limits in this release are 8 MiB per canonical document, 64 levels of JSON nesti
 
 \`export_aef001_validation_payloads\` projects canonical IR values into the existing validators' payloads for narrative graph integrity, world-sector budgets, Android performance profiles, asset preflight and provenance. \`validate_aef001_compatibility\` runs those validators and returns section-indexed validation errors. It raises \`IRValidationError\` when the source document itself is not valid canonical IR.
 
+## AEF-001 import contract
+
+\`import_aef001_validation_payloads(base_document, payloads)\` merges the five legacy validator payload groups into a valid, existing canonical IR skeleton. The base document must already declare the target World, Scene, Graph, BuildProfile and AssetRef records. The narrative payload must include \`graph_id\`; world sector, Android profile and asset preflight payloads must carry their owning IDs. Provenance IDs are derived from canonical payload content using SHA-256, never randomness.
+
+The importer refuses unknown sections, ambiguous/malformed payloads, unresolved ownership, mismatched asset hashes/licenses and invalid AEF-001 records. It never invents a World, Scene, Graph, BuildProfile or AssetRef to make an import pass. Narrative nodes are converted to declarative typed ports and edges; no engine code is introduced or executed. The importer validates the merged IR and reruns the AEF-001 validators before returning it.
+
 ## Engine mapping contracts
 
 Mapping manifests are available for Unity, Unreal and Godot. They map canonical concepts to target concepts without changing the source IR:
