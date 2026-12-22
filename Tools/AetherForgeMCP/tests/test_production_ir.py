@@ -25,6 +25,7 @@ from aether_forge.production_ir import (
     deserialize_document,
     export_aef001_validation_payloads,
     get_engine_mapping_contract,
+    import_aef001_validation_payloads,
     migrate_document,
     parse_document_json,
     serialize_document,
@@ -909,6 +910,63 @@ class MigrationAndInteropTests(unittest.TestCase):
         document["asset_refs"] = []
         with self.assertRaises(IRValidationError):
             migrate_document(document)
+
+    def test_aef001_payloads_import_round_trip_into_explicit_ir_skeleton(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
+
+        base = copy.deepcopy(full_document)
+        base["worlds"][0].pop("sector_budget")
+        base["build_profiles"][0].pop("android_performance")
+        base["asset_refs"][0].pop("preflight")
+        base["provenance"] = []
+        before = copy.deepcopy(base)
+
+        imported = import_aef001_validation_payloads(base, payloads)
+        repeated = import_aef001_validation_payloads(base, payloads)
+        self.assertEqual(imported, repeated)
+        self.assertEqual(canonical_sha256(imported), canonical_sha256(repeated))
+        self.assertEqual(base, before)
+        self.assertIn("sector_budget", imported["worlds"][0])
+        self.assertIn("android_performance", imported["build_profiles"][0])
+        self.assertIn("preflight", imported["asset_refs"][0])
+        self.assertEqual(len(imported["provenance"]), 1)
+        self.assertTrue(validate_aef001_compatibility(imported)["valid"])
+
+    def test_aef001_import_requires_existing_graph_asset_world_and_profile_records(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = "missing-graph"
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(full_document, payloads)
+
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
+        payloads["world_sectors"][0]["sector_id"] = "missing-world"
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(full_document, payloads)
+
+    def test_aef001_import_rejects_unknown_payload_sections_and_bad_collections(self):
+        base = valid_document()
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(base, {"unexpected": []})
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(base, {"world_sectors": {"not": "an array"}})
+
+    def test_aef001_import_provenance_ids_are_content_deterministic(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
+        base = copy.deepcopy(full_document)
+        base["worlds"][0].pop("sector_budget")
+        base["build_profiles"][0].pop("android_performance")
+        base["asset_refs"][0].pop("preflight")
+        base["provenance"] = []
+        first = import_aef001_validation_payloads(base, payloads)
+        second = import_aef001_validation_payloads(base, payloads)
+        self.assertEqual(first["provenance"][0]["id"], second["provenance"][0]["id"])
+        self.assertTrue(first["provenance"][0]["id"].startswith("prov-"))
 
     def test_existing_aef001_validators_accept_exported_ir_payloads(self):
         document = valid_document()
