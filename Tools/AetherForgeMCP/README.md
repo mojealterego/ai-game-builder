@@ -28,7 +28,7 @@ Implemented IR behavior:
 - Provenance integrity: provenance digest must match the referenced AssetRef content hash.
 - AssetRef URI hygiene: canonical lowercase schemes, ASCII-only references, no user credentials, query strings, fragments or control characters.
 - AgentTask integrity: dependency cycle and duplicate idempotency key checks.
-- AEF-001 bridge: narrative, world-sector, Android performance, asset preflight and provenance validators.
+- AEF-001 bridge in both directions: export canonical IR payloads to narrative, world-sector, Android performance, asset preflight and provenance validators; import those payloads into an existing IR skeleton with explicit record IDs and no invented ownership records.
 - Read-only mapping contracts and deterministic export plans for Unity, Unreal and Godot. Export plans explicitly report \`execution: not_performed\`.
 
 Primary API: \`validate_document\`, \`canonical_json\`, \`canonical_sha256\`, \`serialize_document\`, \`deserialize_document\`, \`migrate_document\`, \`validate_aef001_compatibility\`, \`get_engine_mapping_contract\`, \`build_engine_export_plan\`.
@@ -36,7 +36,7 @@ Primary API: \`validate_document\`, \`canonical_json\`, \`canonical_sha256\`, \`
 Detailed design and validation boundaries: \`docs/architecture/canonical-game-production-ir.md\`.
 
 
-Narzędzia MCP udostępniają: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_validate_aef001` i `ir_build_engine_export_plan`. Są one read-only — nie zapisują projektu i nie uruchamiają kodu silnika.
+Narzędzia MCP udostępniają: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_import_aef001_payloads`, `ir_validate_aef001` i `ir_build_engine_export_plan`. Import AEF-001 wymaga istniejącego szkieletu z jawnymi identyfikatorami World/Scene/Graph/BuildProfile/AssetRef; nie tworzy placeholderów ani losowych rekordów. Wszystkie narzędzia IR są read-only względem plików projektu i nie uruchamiają kodu silnika.
 
 ## Unity project discovery adapter
 
