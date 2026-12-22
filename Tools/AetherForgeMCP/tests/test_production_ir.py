@@ -834,6 +834,18 @@ class MigrationAndInteropTests(unittest.TestCase):
         with self.assertRaises(IRValidationError):
             migrate_document(document)
 
+    def test_migration_rejects_mixed_legacy_and_current_scene_graph_fields(self):
+        document = self.legacy_document()
+        document["scenes"][0]["graph_ids"] = ["graph-story"]
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
+    def test_migration_rejects_mixed_legacy_and_current_edge_endpoints(self):
+        document = self.legacy_document()
+        document["narrative_graphs"][0]["edges"][0]["source_node_id"] = "start"
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
     def test_migration_rejects_malformed_legacy_graph_reference(self):
         document = self.legacy_document()
         document["scenes"][0]["graph_id"] = {"bad": "value"}
