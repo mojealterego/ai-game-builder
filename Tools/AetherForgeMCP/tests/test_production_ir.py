@@ -274,6 +274,13 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
 
+    def test_malformed_url_authority_returns_validation_error(self):
+        document = valid_document()
+        document["asset_refs"][0]["uri"] = "https://["
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+
     def test_https_asset_uri_requires_authority(self):
         document = valid_document()
         document["asset_refs"][0]["uri"] = "https:player.glb"
@@ -414,6 +421,22 @@ class GraphValidationTests(unittest.TestCase):
         document["graphs"][0]["edges"] = [document["graphs"][0]["edges"][1]]
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "unconnected_port" for error in result["errors"]))
+
+    def test_parallel_edges_between_same_nodes_do_not_create_false_cycle(self):
+        document = valid_document()
+        graph = document["graphs"][0]
+        graph["nodes"][1]["ports"].append({
+            "id": "alternate-in", "direction": "input", "data_type": "flow",
+        })
+        graph["edges"].append({
+            "id": "edge-start-middle-alternate",
+            "source_node_id": "start",
+            "source_port_id": "out",
+            "target_node_id": "middle",
+            "target_port_id": "alternate-in",
+        })
+        result = validate_document(document)
+        self.assertTrue(result["valid"], result["errors"])
 
     def test_graph_cycles_are_rejected(self):
         document = valid_document()
