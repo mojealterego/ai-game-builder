@@ -203,6 +203,14 @@ class NarrativeIRModelTests(unittest.TestCase):
         self.assertEqual(restored.nodes[0].kind, "start")
         self.assertEqual(restored.edges[0].source_port_id, "out")
 
+    def test_narrative_ir_cycle_policy_round_trip(self):
+        record = valid_document()["graphs"][0]
+        record["cycle_policy"] = "allowed"
+        narrative = NarrativeGraphIR.from_record(record)
+        restored = NarrativeGraphIR.from_record(narrative.to_record())
+        self.assertEqual(restored.cycle_policy, "allowed")
+        self.assertEqual(restored, narrative)
+
     def test_narrative_ir_rejects_non_narrative_graph(self):
         record = valid_document()["graphs"][0]
         record["kind"] = "logic"
@@ -256,6 +264,7 @@ class CanonicalSchemaTests(unittest.TestCase):
         }
         self.assertEqual(set(schema["required"]), required)
         self.assertEqual(schema["properties"]["schema_version"]["const"], CURRENT_SCHEMA_VERSION)
+        self.assertEqual(schema["$defs"]["Graph"]["properties"]["cycle_policy"]["enum"], ["forbidden", "allowed"])
 
     def test_valid_document_has_expected_record_counts(self):
         result = validate_document(valid_document())
@@ -530,6 +539,39 @@ class GraphValidationTests(unittest.TestCase):
         })
         result = validate_document(document)
         self.assertTrue(result["valid"], result["errors"])
+
+    def _cyclic_state_graph_document(self):
+        document = valid_document()
+        graph = document["graphs"][0]
+        graph["kind"] = "state"
+        graph["nodes"][0]["ports"].append({
+            "id": "loop-in", "direction": "input", "data_type": "flow",
+        })
+        graph["edges"].append({
+            "id": "edge-loop",
+            "source_node_id": "middle",
+            "source_port_id": "out",
+            "target_node_id": "start",
+            "target_port_id": "loop-in",
+        })
+        return document
+
+    def test_state_graph_cycles_are_allowed_by_default(self):
+        document = self._cyclic_state_graph_document()
+        result = validate_document(document)
+        self.assertTrue(result["valid"], result["errors"])
+
+    def test_state_graph_can_explicitly_forbid_cycles(self):
+        document = self._cyclic_state_graph_document()
+        document["graphs"][0]["cycle_policy"] = "forbidden"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "graph_cycle" for error in result["errors"]))
+
+    def test_cycle_policy_is_validated(self):
+        document = valid_document()
+        document["graphs"][0]["cycle_policy"] = []
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "invalid_cycle_policy" for error in result["errors"]))
 
     def test_graph_cycles_are_rejected(self):
         document = valid_document()
