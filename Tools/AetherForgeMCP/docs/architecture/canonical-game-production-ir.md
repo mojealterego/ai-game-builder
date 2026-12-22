@@ -25,7 +25,9 @@ All IDs are explicit and globally unique in a document. Relationship lists are r
 
 A graph whose kind is \`narrative\` is a declarative narrative model. It consists of nodes, ports, edges, references and JSON configuration. Narrative decisions, dialogue, choice topology, conditions and state transitions are authored as IR records. The narrative model does not embed Unity MonoBehaviour source, Unreal Blueprint bytecode, Godot scripts, editor object references or engine-specific serialization.
 
-An adapter may compile or materialize a validated narrative graph into its target engine, but that conversion is a separate operation with an explicit versioned mapping contract. Importing or validating IR never executes graph content. The runtime validates structural properties (unique start, reachable states, endings, typed connections, required ports, and cycle constraints); it does not claim SMT-level semantic proof of arbitrary condition expressions.
+An adapter may compile or materialize a validated narrative graph into its target engine, but that conversion is a separate operation with an explicit versioned mapping contract. Importing or validating IR never executes graph content. The runtime validates structural properties (unique start, reachable states, endings, typed connections, required ports and cycle policy); it does not claim SMT-level semantic proof of arbitrary condition expressions. The graph field `cycle_policy` accepts `forbidden` or `allowed`; absent values default to `allowed` for `state` graphs and `forbidden` otherwise. This makes finite-state machines capable of representing loops while retaining an explicit acyclic default for narrative, logic and data graphs. A cyclic graph can be admitted only by a policy that explicitly allows it.
+
+Canonical AssetRef URIs use lowercase `asset://`, `https://` or `ipfs://` with a non-empty ASCII authority. User credentials, query strings, fragments, whitespace/control characters and non-ASCII URI text are rejected. Store stable asset identifiers rather than signed URLs or embedded access tokens.
 
 ## Versioning and migrations
 
