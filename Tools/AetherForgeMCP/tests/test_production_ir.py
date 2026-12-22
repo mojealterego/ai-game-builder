@@ -1,0 +1,596 @@
+import copy
+import json
+import random
+import unittest
+
+from aether_forge.production_ir import (
+    CURRENT_SCHEMA_VERSION,
+    ENGINE_MAPPING_CONTRACTS,
+    IRValidationError,
+    MAX_DOCUMENT_BYTES,
+    MAX_JSON_DEPTH,
+    build_engine_export_plan,
+    canonical_json,
+    canonical_sha256,
+    deserialize_document,
+    export_aef001_validation_payloads,
+    get_engine_mapping_contract,
+    migrate_document,
+    parse_document_json,
+    serialize_document,
+    validate_aef001_compatibility,
+    validate_document,
+)
+
+
+def valid_document():
+    digest = "a" * 64
+    return {
+        "schema_version": CURRENT_SCHEMA_VERSION,
+        "project": {
+            "id": "project-main",
+            "name": "Example Game",
+            "description": "A canonical test project",
+            "tags": ["test", "android"],
+            "metadata": {"owner": "AETHER-FORGE"},
+        },
+        "worlds": [{
+            "id": "world-main",
+            "project_id": "project-main",
+            "name": "Main World",
+            "scene_ids": ["scene-main"],
+            "settings": {"seed": 42},
+            "sector_budget": {
+                "texture_budget_mb": 512,
+                "texture_usage_mb": 256,
+                "geometry_budget_mb": 256,
+                "geometry_usage_mb": 128,
+                "active_npc_count": 12,
+                "max_active_npc_count": 40,
+                "deterministic_seed": 42,
+            },
+        }],
+        "scenes": [{
+            "id": "scene-main",
+            "world_id": "world-main",
+            "name": "Main Scene",
+            "entity_ids": ["entity-player"],
+            "graph_ids": ["graph-story"],
+            "metadata": {},
+        }],
+        "entities": [{
+            "id": "entity-player",
+            "scene_id": "scene-main",
+            "name": "Player",
+            "component_ids": ["component-transform"],
+            "asset_ref_ids": ["asset-player"],
+        }],
+        "components": [{
+            "id": "component-transform",
+            "entity_id": "entity-player",
+            "type": "Transform",
+            "schema_version": "1.0.0",
+            "parameters": [
+                {"name": "speed", "type": "number", "value": 4.5},
+                {"name": "enabled", "type": "boolean", "value": True},
+            ],
+            "asset_ref_ids": ["asset-player"],
+            "metadata": {},
+        }],
+        "asset_refs": [{
+            "id": "asset-player",
+            "uri": "asset://characters/player.glb",
+            "media_type": "model/gltf-binary",
+            "content_sha256": digest,
+            "license": "CC0",
+            "metadata": {"source_kind": "generated"},
+            "preflight": {
+                "target_engine": "unity",
+                "license": "CC0",
+                "triangle_count": 700,
+                "max_triangles": 1000,
+                "texture_width": 1024,
+                "texture_height": 1024,
+                "scale_m": 1.0,
+                "lod_count": 3,
+                "normal_map_convention": "directx",
+                "target_normal_map_convention": "directx",
+            },
+        }],
+        "graphs": [{
+            "id": "graph-story",
+            "scene_id": "scene-main",
+            "kind": "narrative",
+            "start_node_id": "start",
+            "nodes": [
+                {
+                    "id": "start",
+                    "kind": "start",
+                    "ports": [{"id": "out", "direction": "output", "data_type": "flow"}],
+                    "config": {},
+                },
+                {
+                    "id": "middle",
+                    "kind": "scene",
+                    "ports": [
+                        {"id": "in", "direction": "input", "data_type": "flow", "required": True},
+                        {"id": "out", "direction": "output", "data_type": "flow"},
+                    ],
+                    "component_id": "component-transform",
+                    "asset_ref_ids": ["asset-player"],
+                    "config": {"dialogue": "Start"},
+                },
+                {
+                    "id": "ending",
+                    "kind": "ending",
+                    "ports": [{"id": "in", "direction": "input", "data_type": "flow", "required": True}],
+                    "config": {},
+                },
+            ],
+            "edges": [
+                {
+                    "id": "edge-start-middle",
+                    "source_node_id": "start",
+                    "source_port_id": "out",
+                    "target_node_id": "middle",
+                    "target_port_id": "in",
+                },
+                {
+                    "id": "edge-middle-ending",
+                    "source_node_id": "middle",
+                    "source_port_id": "out",
+                    "target_node_id": "ending",
+                    "target_port_id": "in",
+                },
+            ],
+            "metadata": {"authoring": "narrative"},
+        }],
+        "build_profiles": [{
+            "id": "profile-android",
+            "project_id": "project-main",
+            "engine": "unity",
+            "target_platform": "android",
+            "settings": {"development_build": False},
+            "android_performance": {
+                "target_fps": 60,
+                "cpu_frame_ms": 8.0,
+                "gpu_frame_ms": 9.0,
+                "ram_budget_mb": 4096,
+                "texture_budget_mb": 1024,
+                "thermal_headroom_percent": 30,
+            },
+        }],
+        "agent_tasks": [{
+            "id": "task-build-graph",
+            "project_id": "project-main",
+            "task_type": "validate_graph",
+            "status": "queued",
+            "input": {"graph_id": "graph-story"},
+            "depends_on": [],
+            "idempotency_key": "project-main:validate:graph-story",
+        }],
+        "provenance": [{
+            "id": "provenance-player",
+            "asset_ref_id": "asset-player",
+            "source": "generated",
+            "license": "CC0",
+            "author": "AETHER-FORGE",
+            "content_sha256": digest,
+            "tool": "asset-generator",
+            "prompt": "Stylized player character",
+            "human_modifications": ["scale adjusted"],
+        }],
+    }
+
+
+class CanonicalSchemaTests(unittest.TestCase):
+    def test_valid_document_has_expected_record_counts(self):
+        result = validate_document(valid_document())
+        self.assertTrue(result["valid"], result["errors"])
+        self.assertEqual(result["schema_version"], "1.0.0")
+        self.assertEqual(result["record_counts"]["worlds"], 1)
+        self.assertEqual(result["record_counts"]["components"], 1)
+        self.assertEqual(result["record_counts"]["graphs"], 1)
+
+    def test_required_root_collections_are_enforced(self):
+        document = valid_document()
+        del document["asset_refs"]
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["path"] == "$.asset_refs" for error in result["errors"]))
+
+    def test_unknown_root_field_is_rejected(self):
+        document = valid_document()
+        document["unity_scene_path"] = "Assets/Main.unity"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "unknown_field" for error in result["errors"]))
+
+    def test_global_ids_must_be_unique(self):
+        document = valid_document()
+        document["asset_refs"][0]["id"] = "world-main"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "duplicate_identifier" for error in result["errors"]))
+
+    def test_invalid_identifier_is_rejected(self):
+        document = valid_document()
+        document["entities"][0]["id"] = "../player"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "invalid_identifier" for error in result["errors"]))
+
+    def test_engine_specific_asset_uri_is_rejected(self):
+        document = valid_document()
+        document["asset_refs"][0]["uri"] = "unity://asset/Assets/Player.prefab"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "engine_coupling" for error in result["errors"]))
+
+    def test_https_asset_uri_requires_authority(self):
+        document = valid_document()
+        document["asset_refs"][0]["uri"] = "https:player.glb"
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+
+    def test_invalid_asset_hash_and_media_type_are_rejected(self):
+        document = valid_document()
+        document["asset_refs"][0]["content_sha256"] = "NOT-A-HASH"
+        document["asset_refs"][0]["media_type"] = "gltf"
+        result = validate_document(document)
+        codes = {error["code"] for error in result["errors"]}
+        self.assertIn("invalid_hash", codes)
+        self.assertIn("invalid_media_type", codes)
+
+    def test_component_parameter_types_are_checked(self):
+        document = valid_document()
+        document["components"][0]["parameters"][0]["value"] = "fast"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
+
+    def test_boolean_is_not_accepted_as_integer_parameter(self):
+        document = valid_document()
+        document["components"][0]["parameters"] = [{"name": "count", "type": "integer", "value": True}]
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
+
+    def test_duplicate_component_parameter_name_is_rejected(self):
+        document = valid_document()
+        document["components"][0]["parameters"].append({"name": "speed", "type": "number", "value": 2})
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "duplicate_parameter" for error in result["errors"]))
+
+    def test_cross_collection_references_are_validated(self):
+        document = valid_document()
+        document["scenes"][0]["world_id"] = "missing-world"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "unresolved_reference" for error in result["errors"]))
+
+    def test_relationships_must_be_reciprocal(self):
+        document = valid_document()
+        document["worlds"][0]["scene_ids"] = []
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "relationship_mismatch" for error in result["errors"]))
+
+    def test_scene_entity_relationship_must_be_reciprocal(self):
+        document = valid_document()
+        document["scenes"][0]["entity_ids"] = []
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "relationship_mismatch" for error in result["errors"]))
+
+    def test_provenance_must_reference_existing_asset(self):
+        document = valid_document()
+        document["provenance"][0]["asset_ref_id"] = "missing-asset"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "unresolved_reference" for error in result["errors"]))
+
+    def test_task_status_requires_output_on_success(self):
+        document = valid_document()
+        document["agent_tasks"][0]["status"] = "succeeded"
+        result = validate_document(document)
+        self.assertTrue(any("succeeded task" in error["message"] for error in result["errors"]))
+
+    def test_task_dependency_cycle_is_rejected(self):
+        document = valid_document()
+        document["agent_tasks"] = [
+            {"id": "task-a", "project_id": "project-main", "task_type": "a", "status": "queued", "input": {}, "depends_on": ["task-b"]},
+            {"id": "task-b", "project_id": "project-main", "task_type": "b", "status": "queued", "input": {}, "depends_on": ["task-a"]},
+        ]
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "dependency_cycle" for error in result["errors"]))
+
+    def test_unhashable_malformed_references_return_errors_not_exceptions(self):
+        document = valid_document()
+        document["scenes"][0]["world_id"] = ["bad"]
+        document["entities"][0]["scene_id"] = ["bad"]
+        document["components"][0]["entity_id"] = {"bad": "value"}
+        document["graphs"][0]["scene_id"] = ["bad"]
+        document["build_profiles"][0]["engine"] = []
+        document["agent_tasks"][0]["status"] = []
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+
+    def test_invalid_nested_graph_config_type_is_rejected(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"][0]["config"] = []
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "type_error" for error in result["errors"]))
+
+
+class GraphValidationTests(unittest.TestCase):
+    def test_graph_ports_and_acyclic_edges_are_valid(self):
+        result = validate_document(valid_document())
+        self.assertTrue(result["valid"], result["errors"])
+
+    def test_unresolved_node_and_port_references_are_rejected(self):
+        document = valid_document()
+        document["graphs"][0]["edges"][0]["source_port_id"] = "missing"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "unresolved_reference" for error in result["errors"]))
+
+    def test_edge_must_connect_output_to_input(self):
+        document = valid_document()
+        document["graphs"][0]["edges"][0]["target_port_id"] = "out"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "invalid_port" for error in result["errors"]))
+
+    def test_incompatible_port_data_types_are_rejected(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"][0]["ports"][0]["data_type"] = "integer"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
+
+    def test_integer_output_can_feed_number_input(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"][0]["ports"][0]["data_type"] = "integer"
+        document["graphs"][0]["nodes"][1]["ports"][0]["data_type"] = "number"
+        result = validate_document(document)
+        self.assertTrue(result["valid"], result["errors"])
+
+    def test_required_input_port_must_be_connected(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"][1]["ports"][0]["required"] = True
+        document["graphs"][0]["edges"] = [document["graphs"][0]["edges"][1]]
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "unconnected_port" for error in result["errors"]))
+
+    def test_graph_cycles_are_rejected(self):
+        document = valid_document()
+        graph = document["graphs"][0]
+        graph["edges"].append({
+            "id": "edge-back",
+            "source_node_id": "ending",
+            "source_port_id": "in",
+            "target_node_id": "start",
+            "target_port_id": "out",
+        })
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "graph_cycle" for error in result["errors"]))
+
+    def test_narrative_unreachable_state_is_rejected(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"].append({
+            "id": "orphan",
+            "kind": "scene",
+            "ports": [
+                {"id": "in", "direction": "input", "data_type": "flow"},
+                {"id": "out", "direction": "output", "data_type": "flow"},
+            ],
+        })
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "unreachable_state" for error in result["errors"]))
+
+    def test_narrative_requires_exactly_one_start_and_one_or_more_endings(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"] = document["graphs"][0]["nodes"][1:]
+        result = validate_document(document)
+        codes = {error["code"] for error in result["errors"]}
+        self.assertIn("invalid_graph_start", codes)
+        self.assertIn("missing_graph_ending", codes)
+
+    def test_validator_does_not_mutate_input_graph_nodes(self):
+        document = valid_document()
+        before = copy.deepcopy(document)
+        validate_document(document)
+        self.assertEqual(document, before)
+        self.assertNotIn("_validated_ports", document["graphs"][0]["nodes"][0])
+
+
+class CanonicalSerializationTests(unittest.TestCase):
+    def test_canonical_json_and_hash_ignore_dictionary_insertion_order(self):
+        first = valid_document()
+        second = json.loads(json.dumps(first))
+        second["project"] = dict(reversed(list(second["project"].items())))
+        second["worlds"][0] = dict(reversed(list(second["worlds"][0].items())))
+        self.assertEqual(canonical_json(first), canonical_json(second))
+        self.assertEqual(canonical_sha256(first), canonical_sha256(second))
+
+    def test_unicode_is_normalised_to_nfc(self):
+        first = valid_document()
+        second = valid_document()
+        first["project"]["name"] = "Cafe\u0301"
+        second["project"]["name"] = "Café"
+        self.assertEqual(canonical_json(first), canonical_json(second))
+        self.assertEqual(canonical_sha256(first), canonical_sha256(second))
+
+    def test_non_finite_numbers_are_rejected(self):
+        document = valid_document()
+        document["components"][0]["parameters"][0]["value"] = float("nan")
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+
+    def test_negative_zero_has_stable_canonical_representation(self):
+        first = valid_document()
+        second = valid_document()
+        first["components"][0]["parameters"][0]["value"] = -0.0
+        second["components"][0]["parameters"][0]["value"] = 0.0
+        self.assertEqual(canonical_json(first), canonical_json(second))
+
+    def test_serialize_deserialize_round_trip(self):
+        document = valid_document()
+        serialized = serialize_document(document)
+        restored = deserialize_document(serialized)
+        self.assertEqual(restored, document)
+        self.assertEqual(canonical_sha256(restored), canonical_sha256(document))
+
+    def test_serializer_rejects_invalid_document(self):
+        document = valid_document()
+        document["graphs"][0]["edges"] = []
+        with self.assertRaises(IRValidationError):
+            serialize_document(document)
+
+    def test_parse_rejects_duplicate_json_keys(self):
+        source = '{"schema_version":"1.0.0","schema_version":"0.9.0"}'
+        with self.assertRaises(ValueError):
+            parse_document_json(source)
+
+    def test_parse_rejects_non_standard_nan(self):
+        source = '{"value":NaN}'
+        with self.assertRaises(ValueError):
+            parse_document_json(source)
+
+    def test_json_depth_and_size_limits_are_enforced(self):
+        deeply_nested = {"value": 0}
+        for _ in range(MAX_JSON_DEPTH + 3):
+            deeply_nested = {"value": deeply_nested}
+        with self.assertRaises(ValueError):
+            canonical_json(deeply_nested, validate=False)
+        oversized = {"value": "x" * MAX_DOCUMENT_BYTES}
+        with self.assertRaises(ValueError):
+            canonical_json(oversized, validate=False)
+
+
+class MigrationAndInteropTests(unittest.TestCase):
+    def legacy_document(self):
+        legacy = valid_document()
+        legacy["schema_version"] = "0.9.0"
+        legacy["assets"] = legacy.pop("asset_refs")
+        legacy["narrative_graphs"] = legacy.pop("graphs")
+        legacy["scenes"][0]["graph_id"] = legacy["scenes"][0].pop("graph_ids")[0]
+        for component in legacy["components"]:
+            component.pop("schema_version")
+            component.pop("asset_ref_ids")
+        graph = legacy["narrative_graphs"][0]
+        graph.pop("kind")
+        graph.pop("start_node_id")
+        graph.pop("metadata")
+        for node in graph["nodes"]:
+            node.pop("ports")
+            node.pop("config")
+            node.pop("asset_ref_ids", None)
+        for edge in graph["edges"]:
+            edge["source"] = edge.pop("source_node_id")
+            edge["target"] = edge.pop("target_node_id")
+            edge.pop("id")
+            edge.pop("source_port_id")
+            edge.pop("target_port_id")
+        return legacy
+
+    def test_legacy_090_migrates_to_current_version(self):
+        migrated = migrate_document(self.legacy_document())
+        self.assertEqual(migrated["schema_version"], CURRENT_SCHEMA_VERSION)
+        self.assertIn("asset_refs", migrated)
+        self.assertIn("graphs", migrated)
+        self.assertTrue(validate_document(migrated)["valid"], validate_document(migrated)["errors"])
+
+    def test_legacy_migration_is_deterministic_and_idempotent(self):
+        legacy = self.legacy_document()
+        first = migrate_document(legacy)
+        second = migrate_document(legacy)
+        self.assertEqual(first, second)
+        self.assertEqual(migrate_document(first), first)
+
+    def test_migration_round_trip_serialization(self):
+        migrated = deserialize_document(json.dumps(self.legacy_document()))
+        self.assertTrue(validate_document(migrated)["valid"])
+        self.assertEqual(migrated["schema_version"], CURRENT_SCHEMA_VERSION)
+
+    def test_unsupported_schema_version_is_rejected(self):
+        document = valid_document()
+        document["schema_version"] = "2.0.0"
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
+    def test_legacy_document_with_conflicting_field_names_is_rejected(self):
+        document = self.legacy_document()
+        document["asset_refs"] = []
+        with self.assertRaises(IRValidationError):
+            migrate_document(document)
+
+    def test_existing_aef001_validators_accept_exported_ir_payloads(self):
+        document = valid_document()
+        payloads = export_aef001_validation_payloads(document)
+        self.assertEqual(len(payloads["narrative_graphs"]), 1)
+        self.assertEqual(len(payloads["world_sectors"]), 1)
+        self.assertEqual(len(payloads["android_profiles"]), 1)
+        self.assertEqual(len(payloads["asset_preflights"]), 1)
+        self.assertEqual(len(payloads["provenance_entries"]), 1)
+        result = validate_aef001_compatibility(document)
+        self.assertTrue(result["valid"], result["errors"])
+
+    def test_aef001_compatibility_returns_section_errors(self):
+        document = valid_document()
+        document["worlds"][0]["sector_budget"]["texture_usage_mb"] = 1000
+        with self.assertRaises(IRValidationError):
+            export_aef001_validation_payloads(document)
+        document["worlds"][0]["sector_budget"]["texture_usage_mb"] = 256
+        document["graphs"][0]["nodes"].append({
+            "id": "unreachable", "kind": "scene",
+            "ports": [
+                {"id": "in", "direction": "input", "data_type": "flow"},
+                {"id": "out", "direction": "output", "data_type": "flow"},
+            ],
+        })
+        result = validate_aef001_compatibility(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(result["errors"])
+
+    def test_engine_mapping_contracts_exist_for_all_three_engines(self):
+        for engine in ("unity", "unreal", "godot"):
+            contract = get_engine_mapping_contract(engine)
+            self.assertEqual(contract["engine"], engine)
+            self.assertEqual(contract["contract_version"], "1.0.0")
+            self.assertEqual(set(contract["mappings"]), {
+                "Project", "World", "Scene", "Entity", "Component",
+                "AssetRef", "Graph", "BuildProfile", "AgentTask", "Provenance",
+            })
+
+    def test_engine_export_plans_are_deterministic_and_do_not_execute(self):
+        document = valid_document()
+        for engine in ("unity", "unreal", "godot"):
+            first = build_engine_export_plan(document, engine)
+            second = build_engine_export_plan(document, engine)
+            self.assertEqual(first, second)
+            self.assertEqual(first["execution"], "not_performed")
+            self.assertEqual(first["records"]["scene_ids"], ["scene-main"])
+
+    def test_unknown_engine_mapping_is_rejected(self):
+        with self.assertRaises(ValueError):
+            get_engine_mapping_contract("unknown")
+
+    def test_seeded_fuzzing_of_malformed_json_values_never_raises(self):
+        rng = random.Random(20261222)
+
+        def random_value(depth=0):
+            if depth >= 4:
+                return rng.choice([None, True, 17, 1.5, "invalid", []])
+            choice = rng.randrange(6)
+            if choice == 0:
+                return None
+            if choice == 1:
+                return rng.choice([True, False, rng.randint(-10, 10)])
+            if choice == 2:
+                return "bad-" + str(rng.randint(0, 100))
+            if choice == 3:
+                return [random_value(depth + 1) for _ in range(rng.randrange(4))]
+            if choice == 4:
+                return {f"key-{i}": random_value(depth + 1) for i in range(rng.randrange(4))}
+            return 0.5
+
+        for _ in range(500):
+            value = valid_document()
+            section = rng.choice(["worlds", "scenes", "entities", "components", "asset_refs", "graphs", "build_profiles", "agent_tasks", "provenance"])
+            value[section] = random_value()
+            result = validate_document(value)
+            self.assertIn("valid", result)
+            self.assertIn("errors", result)
+
+
+if __name__ == "__main__":
+    unittest.main()
