@@ -16,6 +16,7 @@ from .production_ir import (
     MAX_DOCUMENT_BYTES,
     build_engine_export_plan,
     canonical_sha256,
+    import_aef001_validation_payloads,
     migrate_document,
     serialize_document,
     validate_aef001_compatibility,
@@ -56,6 +57,15 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Migrate Game Production IR",
         "description": "Deterministically migrates supported legacy IR schema 0.9.0 to current schema 1.0.0, then validates it.",
         "inputSchema": {"type": "object", "required": ["document"], "properties": {"document": {"type": "object"}}, "additionalProperties": False},
+    },
+    {
+        "name": "ir_import_aef001_payloads",
+        "title": "Import AEF-001 fixtures into Canonical IR",
+        "description": "Merges AEF-001 narrative, sector, Android, asset-preflight and provenance payloads into an existing IR skeleton with explicit World/Scene/Graph/Profile/AssetRef IDs. Read-only and deterministic; unresolved ownership never creates placeholder records.",
+        "inputSchema": {"type": "object", "required": ["base_document", "payloads"], "properties": {
+            "base_document": {"type": "object"},
+            "payloads": {"type": "object"},
+        }, "additionalProperties": False},
     },
     {
         "name": "ir_validate_aef001",
@@ -142,6 +152,7 @@ _TOOL_FUNCTIONS = {
     "ir_validate_document": lambda args: validate_document(args["document"]),
     "ir_canonicalize_document": lambda args: _canonicalize_ir_tool(args["document"]),
     "ir_migrate_document": lambda args: _migrate_ir_tool(args["document"]),
+    "ir_import_aef001_payloads": lambda args: import_aef001_validation_payloads(args["base_document"], args["payloads"]),
     "ir_validate_aef001": lambda args: validate_aef001_compatibility(args["document"]),
     "ir_build_engine_export_plan": lambda args: build_engine_export_plan(args["document"], args["engine"]),
     "unity_inspect_project": lambda args: UNITY_PROJECT_PORT.inspect_project(args["root"]),
