@@ -1,0 +1,213 @@
+"""Engine-independent, typed narrative authoring model.
+
+Narrative IR is declarative content. It never imports, compiles or executes engine code.
+Semantic graph validation is performed by production_ir.validate_document.
+"""
+from __future__ import annotations
+
+import copy
+import re
+from dataclasses import dataclass, field
+from typing import Any, Mapping
+
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_NODE_KINDS = {"start", "scene", "choice", "action", "condition", "event", "data", "flow_control", "ending"}
+_PORT_DIRECTIONS = {"input", "output"}
+_PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", "object", "array", "json"}
+
+
+def _require_id(value: Any, field_name: str) -> str:
+    if not isinstance(value, str) or _ID_RE.fullmatch(value) is None:
+        raise ValueError(f"{field_name} must be a canonical non-empty IR identifier.")
+    return value
+
+
+def _require_mapping(value: Any, field_name: str, allowed: set[str], required: set[str]) -> Mapping[str, Any]:
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{field_name} must be an object.")
+    missing = required - set(value)
+    unknown = set(value) - allowed
+    if missing:
+        raise ValueError(f"{field_name} is missing fields: {', '.join(sorted(missing))}.")
+    if unknown:
+        raise ValueError(f"{field_name} contains unknown fields: {', '.join(sorted(unknown))}.")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class NarrativePortIR:
+    id: str
+    direction: str
+    data_type: str
+    required: bool = False
+
+    def __post_init__(self) -> None:
+        _require_id(self.id, "NarrativePortIR.id")
+        if self.direction not in _PORT_DIRECTIONS:
+            raise ValueError("NarrativePortIR.direction must be input or output.")
+        if self.data_type not in _PORT_TYPES:
+            raise ValueError(f"Unsupported narrative port data type {self.data_type!r}.")
+        if not isinstance(self.required, bool):
+            raise ValueError("NarrativePortIR.required must be boolean.")
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> "NarrativePortIR":
+        value = _require_mapping(record, "port", {"id", "direction", "data_type", "required"},
+                                 {"id", "direction", "data_type"})
+        return cls(value["id"], value["direction"], value["data_type"], value.get("required", False))
+
+    def to_record(self) -> dict[str, Any]:
+        return {"id": self.id, "direction": self.direction, "data_type": self.data_type, "required": self.required}
+
+
+@dataclass(frozen=True, slots=True)
+class NarrativeNodeIR:
+    id: str
+    kind: str
+    ports: tuple[NarrativePortIR, ...]
+    component_id: str | None = None
+    asset_ref_ids: tuple[str, ...] = ()
+    config: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        _require_id(self.id, "NarrativeNodeIR.id")
+        if self.kind not in _NODE_KINDS:
+            raise ValueError(f"Unsupported narrative node kind {self.kind!r}.")
+        if not isinstance(self.ports, tuple) or any(not isinstance(port, NarrativePortIR) for port in self.ports):
+            raise ValueError("NarrativeNodeIR.ports must be a tuple of NarrativePortIR values.")
+        port_ids = [port.id for port in self.ports]
+        if len(set(port_ids)) != len(port_ids):
+            raise ValueError("NarrativeNodeIR port IDs must be unique within a node.")
+        if self.component_id is not None:
+            _require_id(self.component_id, "NarrativeNodeIR.component_id")
+        if not isinstance(self.asset_ref_ids, tuple):
+            raise ValueError("NarrativeNodeIR.asset_ref_ids must be a tuple.")
+        for asset_id in self.asset_ref_ids:
+            _require_id(asset_id, "NarrativeNodeIR.asset_ref_ids")
+        if len(set(self.asset_ref_ids)) != len(self.asset_ref_ids):
+            raise ValueError("NarrativeNodeIR asset references must be unique.")
+        if not isinstance(self.config, Mapping):
+            raise ValueError("NarrativeNodeIR.config must be an object.")
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> "NarrativeNodeIR":
+        value = _require_mapping(
+            record, "node",
+            {"id", "kind", "ports", "component_id", "asset_ref_ids", "config"},
+            {"id", "kind", "ports"},
+        )
+        if not isinstance(value["ports"], list):
+            raise ValueError("node.ports must be an array.")
+        raw_asset_ids = value.get("asset_ref_ids", [])
+        if not isinstance(raw_asset_ids, list):
+            raise ValueError("node.asset_ref_ids must be an array.")
+        return cls(
+            value["id"],
+            value["kind"],
+            tuple(NarrativePortIR.from_record(port) for port in value["ports"]),
+            value.get("component_id"),
+            tuple(raw_asset_ids),
+            copy.deepcopy(value.get("config", {})),
+        )
+
+    def to_record(self) -> dict[str, Any]:
+        result: dict[str, Any] = {
+            "id": self.id,
+            "kind": self.kind,
+            "ports": [port.to_record() for port in self.ports],
+            "asset_ref_ids": list(self.asset_ref_ids),
+            "config": copy.deepcopy(dict(self.config)),
+        }
+        if self.component_id is not None:
+            result["component_id"] = self.component_id
+        return result
+
+
+@dataclass(frozen=True, slots=True)
+class NarrativeEdgeIR:
+    id: str
+    source_node_id: str
+    source_port_id: str
+    target_node_id: str
+    target_port_id: str
+
+    def __post_init__(self) -> None:
+        for name in ("id", "source_node_id", "source_port_id", "target_node_id", "target_port_id"):
+            _require_id(getattr(self, name), f"NarrativeEdgeIR.{name}")
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> "NarrativeEdgeIR":
+        value = _require_mapping(
+            record, "edge",
+            {"id", "source_node_id", "source_port_id", "target_node_id", "target_port_id"},
+            {"id", "source_node_id", "source_port_id", "target_node_id", "target_port_id"},
+        )
+        return cls(
+            value["id"], value["source_node_id"], value["source_port_id"],
+            value["target_node_id"], value["target_port_id"],
+        )
+
+    def to_record(self) -> dict[str, str]:
+        return {
+            "id": self.id,
+            "source_node_id": self.source_node_id,
+            "source_port_id": self.source_port_id,
+            "target_node_id": self.target_node_id,
+            "target_port_id": self.target_port_id,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class NarrativeGraphIR:
+    id: str
+    scene_id: str
+    start_node_id: str
+    nodes: tuple[NarrativeNodeIR, ...]
+    edges: tuple[NarrativeEdgeIR, ...]
+    metadata: Mapping[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        _require_id(self.id, "NarrativeGraphIR.id")
+        _require_id(self.scene_id, "NarrativeGraphIR.scene_id")
+        _require_id(self.start_node_id, "NarrativeGraphIR.start_node_id")
+        if not isinstance(self.nodes, tuple) or any(not isinstance(node, NarrativeNodeIR) for node in self.nodes):
+            raise ValueError("NarrativeGraphIR.nodes must be a tuple of NarrativeNodeIR values.")
+        if not isinstance(self.edges, tuple) or any(not isinstance(edge, NarrativeEdgeIR) for edge in self.edges):
+            raise ValueError("NarrativeGraphIR.edges must be a tuple of NarrativeEdgeIR values.")
+        if len({node.id for node in self.nodes}) != len(self.nodes):
+            raise ValueError("NarrativeGraphIR node IDs must be unique.")
+        if len({edge.id for edge in self.edges}) != len(self.edges):
+            raise ValueError("NarrativeGraphIR edge IDs must be unique.")
+        if not isinstance(self.metadata, Mapping):
+            raise ValueError("NarrativeGraphIR.metadata must be an object.")
+
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> "NarrativeGraphIR":
+        value = _require_mapping(
+            record, "graph",
+            {"id", "scene_id", "kind", "start_node_id", "nodes", "edges", "metadata"},
+            {"id", "scene_id", "kind", "start_node_id", "nodes", "edges"},
+        )
+        if value["kind"] != "narrative":
+            raise ValueError("NarrativeGraphIR can only parse graph records with kind='narrative'.")
+        if not isinstance(value["nodes"], list) or not isinstance(value["edges"], list):
+            raise ValueError("NarrativeGraphIR nodes and edges must be arrays.")
+        return cls(
+            value["id"],
+            value["scene_id"],
+            value["start_node_id"],
+            tuple(NarrativeNodeIR.from_record(node) for node in value["nodes"]),
+            tuple(NarrativeEdgeIR.from_record(edge) for edge in value["edges"]),
+            copy.deepcopy(value.get("metadata", {})),
+        )
+
+    def to_record(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "scene_id": self.scene_id,
+            "kind": "narrative",
+            "start_node_id": self.start_node_id,
+            "nodes": [node.to_record() for node in self.nodes],
+            "edges": [edge.to_record() for edge in self.edges],
+            "metadata": copy.deepcopy(dict(self.metadata)),
+        }
