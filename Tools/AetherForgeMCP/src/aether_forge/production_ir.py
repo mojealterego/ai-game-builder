@@ -1166,8 +1166,10 @@ def export_aef001_validation_payloads(document: Any) -> dict[str, list[dict[str,
 def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict[str, Any]:
     """Merge validated AEF-001 fixture payloads into an existing canonical IR skeleton.
 
-    The caller must provide explicit World, Scene, Graph, BuildProfile and AssetRef
-    identities in the base document. This importer never invents ownership records.
+    The caller must provide explicit World, Scene, BuildProfile and AssetRef
+    identities in the base document. A Graph can be updated by its explicit ID or
+    created with a new explicit graph_id and an existing scene_id. Ownership records
+    are never invented.
     """
     base_validation = validate_document(base_document)
     if not base_validation["valid"]:
