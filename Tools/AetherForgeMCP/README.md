@@ -63,7 +63,7 @@ Serwer używa transportu STDIO: wejście i wyjście to pojedyncze komunikaty JSO
 python -m unittest discover -s tests -v
 ```
 
-Testy adaptera obejmują deterministyczność, brak zmian w plikach, niekompletne projekty, GUID, brakujące referencje, symlinki, path traversal, duplikaty operacji, błędy odczytu, limity, zależności pakietów i nieznane rozszerzenia. Testy serwera obejmują ekspozycję narzędzi MCP i potwierdzają, że dry-run nie wykonuje operacji.
+Aktualna macierz zawiera 54 testy: 27 adaptera Unity, 8 kontraktowych MCP i 19 walidatorów domenowych. Pokrywa deterministyczność i brak zmian w plikach, pusty/poprawny/niekompletny/uszkodzony projekt, GUID, referencje, symlinki, path traversal, Unicode, długie ścieżki, limity, timeouty, przerwane/błędne odczyty, zależności bezpośrednie i tranzytywne, raporty dry-run, kontrakt portu i transport JSON-RPC. Pełny przebieg lokalnej symulacji snapshotu źródeł z `main`: `compileall` oraz `python -m unittest discover -s tests -v`, wynik 54/54 PASS, exit code 0.
 
 ## Granice MVP
 
