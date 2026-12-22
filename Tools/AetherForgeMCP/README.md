@@ -34,6 +34,7 @@ Adapter implementuje jawny kontrakt `UnityProjectPort` zdefiniowany poza transpo
 
 ## Bezpieczeństwo i ograniczenia
 
+- Raport dry-run ma deterministyczny `plan_sha256`, wersję schematu raportu i pełną listę zwalidowanych operacji.
 - Odczyt projektu jest domyślnie read-only.
 - Odrzucane są symlinki wychodzące poza projekt; operacje dry-run nie mogą przechodzić przez symlinki.
 - Ścieżki zmian muszą być kanonicznymi ścieżkami POSIX w obrębie `Assets/`.
