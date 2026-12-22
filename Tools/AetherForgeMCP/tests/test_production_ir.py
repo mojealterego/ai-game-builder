@@ -547,6 +547,17 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "unresolved_reference" for error in result["errors"]))
 
+    def test_agent_task_requires_non_empty_idempotency_key(self):
+        document = valid_document()
+        document["agent_tasks"][0].pop("idempotency_key")
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "missing_field" and error["path"].endswith(".idempotency_key") for error in result["errors"]))
+
+        document = valid_document()
+        document["agent_tasks"][0]["idempotency_key"] = ""
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "invalid_text" and error["path"].endswith(".idempotency_key") for error in result["errors"]))
+
     def test_task_status_requires_output_on_success(self):
         document = valid_document()
         document["agent_tasks"][0]["status"] = "succeeded"
@@ -934,6 +945,17 @@ class MigrationAndInteropTests(unittest.TestCase):
         second = migrate_document(legacy)
         self.assertEqual(first, second)
         self.assertEqual(migrate_document(first), first)
+
+    def test_legacy_migration_generates_deterministic_agent_task_idempotency_key(self):
+        legacy = self.legacy_document()
+        legacy["agent_tasks"][0].pop("idempotency_key")
+        first = migrate_document(legacy)
+        second = migrate_document(legacy)
+        migrated_key = first["agent_tasks"][0]["idempotency_key"]
+        self.assertTrue(migrated_key.startswith("migrated:"))
+        self.assertEqual(len(migrated_key), len("migrated:") + 64)
+        self.assertEqual(migrated_key, second["agent_tasks"][0]["idempotency_key"])
+        self.assertTrue(validate_document(first)["valid"])
 
     def test_migration_round_trip_serialization(self):
         migrated = deserialize_document(json.dumps(self.legacy_document()))
