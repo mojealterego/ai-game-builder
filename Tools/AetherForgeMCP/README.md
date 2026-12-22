@@ -24,8 +24,9 @@ Implemented IR behavior:
 - Supported legacy migration: \`0.9.0 → 1.0.0\`, deterministic and idempotent.
 - Canonical JSON: sorted object keys, compact UTF-8 output, Unicode NFC normalization, stable SHA-256.
 - Limits: 8 MiB document, 64 levels of nesting, 200,000 JSON values, 50,000 records/items per collection.
-- Structural validation: unresolved and non-reciprocal references, globally duplicated IDs, typed parameter mismatches, unsupported engine IDs and media types, invalid hashes, graph port direction/type/cardinality, cycles, unreachable states and disconnected required ports.
+- Structural validation: unresolved and non-reciprocal references, globally duplicated IDs, typed parameter mismatches, unsupported engine IDs and media types, invalid hashes, graph port direction/type/cardinality, forbidden cycles, unreachable states and disconnected required ports. State graphs can explicitly allow cycles through `cycle_policy`.
 - Provenance integrity: provenance digest must match the referenced AssetRef content hash.
+- AssetRef URI hygiene: canonical lowercase schemes, ASCII-only references, no user credentials, query strings, fragments or control characters.
 - AgentTask integrity: dependency cycle and duplicate idempotency key checks.
 - AEF-001 bridge: narrative, world-sector, Android performance, asset preflight and provenance validators.
 - Read-only mapping contracts and deterministic export plans for Unity, Unreal and Godot. Export plans explicitly report \`execution: not_performed\`.
@@ -88,7 +89,7 @@ Serwer używa transportu STDIO: wejście i wyjście to pojedyncze komunikaty JSO
 python -m unittest discover -s tests -v
 ```
 
-Aktualna macierz zawiera 125 testów: 27 adaptera Unity, 19 walidatorów domenowych, 14 kontraktowych MCP i 65 testów Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance, idempotency keys, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem najnowszej macierzy 125 testów. Najnowszy workflow AEF-003 został zarejestrowany, ale GitHub zwraca joby bez kroków i bez logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
+Aktualna macierz zawiera 138 testów: 27 adaptera Unity, 19 walidatorów domenowych, 14 kontraktowych MCP i 78 testów Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance, idempotency keys, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem najnowszej macierzy 125 testów. Najnowszy workflow AEF-003 został zarejestrowany, ale GitHub zwraca joby bez kroków i bez logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
 
 ## Granice MVP
 
