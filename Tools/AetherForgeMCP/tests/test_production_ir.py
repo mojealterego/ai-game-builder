@@ -322,6 +322,13 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
 
+    def test_overflowing_integer_is_rejected_as_number_without_exception(self):
+        document = valid_document()
+        document["components"][0]["parameters"][0]["value"] = 10 ** 1000
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
+
     def test_duplicate_component_parameter_name_is_rejected(self):
         document = valid_document()
         document["components"][0]["parameters"].append({"name": "speed", "type": "number", "value": 2})
