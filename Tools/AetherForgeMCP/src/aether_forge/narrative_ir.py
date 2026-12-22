@@ -288,7 +288,41 @@ class NarrativeGraphIR:
             raise ValueError("NarrativeGraphIR edge IDs must be unique.")
         if not isinstance(self.metadata, Mapping):
             raise ValueError("NarrativeGraphIR.metadata must be an object.")
-        object.__setattr__(self, "metadata", _freeze_json_document(self.metadata, path="$.metadata"))
+        frozen_metadata = _freeze_json_document(self.metadata, path="$.metadata")
+        object.__setattr__(self, "metadata", frozen_metadata)
+
+        envelope = {
+            "id": self.id,
+            "scene_id": self.scene_id,
+            "kind": "narrative",
+            "start_node_id": self.start_node_id,
+            "cycle_policy": self.cycle_policy,
+            "nodes": [],
+            "edges": [],
+            "metadata": _thaw_json(frozen_metadata),
+        }
+        encoded_size = len(json.dumps(
+            envelope, ensure_ascii=False, allow_nan=False,
+            sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8"))
+        for index, node in enumerate(self.nodes):
+            encoded_size += len(json.dumps(
+                node.to_record(), ensure_ascii=False, allow_nan=False,
+                sort_keys=True, separators=(",", ":"),
+            ).encode("utf-8"))
+            if index:
+                encoded_size += 1
+            if encoded_size > _MAX_NARRATIVE_BYTES:
+                raise ValueError(f"NarrativeGraphIR exceeds {_MAX_NARRATIVE_BYTES} canonical UTF-8 bytes.")
+        for index, edge in enumerate(self.edges):
+            encoded_size += len(json.dumps(
+                edge.to_record(), ensure_ascii=False, allow_nan=False,
+                sort_keys=True, separators=(",", ":"),
+            ).encode("utf-8"))
+            if index:
+                encoded_size += 1
+            if encoded_size > _MAX_NARRATIVE_BYTES:
+                raise ValueError(f"NarrativeGraphIR exceeds {_MAX_NARRATIVE_BYTES} canonical UTF-8 bytes.")
 
     @classmethod
     def from_record(cls, record: Mapping[str, Any]) -> "NarrativeGraphIR":
