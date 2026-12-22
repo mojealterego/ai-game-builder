@@ -233,6 +233,9 @@ def migrate_document(document: Any) -> dict[str, Any]:
     if not _check_json_tree(document, migration_errors):
         raise IRValidationError(migration_errors)
     if version == CURRENT_SCHEMA_VERSION:
+        current_validation = validate_document(document)
+        if not current_validation["valid"]:
+            raise IRValidationError(current_validation["errors"])
         return copy.deepcopy(document)
     if version != LEGACY_SCHEMA_VERSION:
         raise IRValidationError([{
@@ -365,6 +368,9 @@ def migrate_document(document: Any) -> dict[str, Any]:
             )
             task["idempotency_key"] = "migrated:" + hashlib.sha256(identity_json.encode("utf-8")).hexdigest()
     migrated["schema_version"] = CURRENT_SCHEMA_VERSION
+    migrated_validation = validate_document(migrated)
+    if not migrated_validation["valid"]:
+        raise IRValidationError(migrated_validation["errors"])
     return migrated
 
 
