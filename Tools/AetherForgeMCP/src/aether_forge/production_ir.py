@@ -422,6 +422,11 @@ def _check_reference(
     return True
 
 
+def _is_listed_id(record: dict[str, Any], field: str, expected_id: str) -> bool:
+    values = record.get(field)
+    return isinstance(values, list) and expected_id in values
+
+
 def _check_reciprocal(
     owner_id: str,
     references: list[str],
@@ -898,7 +903,7 @@ def validate_document(document: Any) -> dict[str, Any]:
     for scene_id, scene in scenes.items():
         world_id = scene.get("world_id")
         world = worlds.get(world_id) if isinstance(world_id, str) else None
-        if world is not None and scene_id not in world.get("scene_ids", []):
+        if world is not None and not _is_listed_id(world, "scene_ids", scene_id):
             _issue(errors, f"$.scenes[{scene_id}].world_id", "Owning world does not list this scene in scene_ids.", "relationship_mismatch")
         for entity_id in _check_id_list(scene.get("entity_ids"), f"$.scenes[{scene_id}].entity_ids", errors):
             _check_reference(entity_id, entities, f"$.scenes[{scene_id}].entity_ids", errors)
@@ -907,7 +912,7 @@ def validate_document(document: Any) -> dict[str, Any]:
     for entity_id, entity in entities.items():
         scene_id_ref = entity.get("scene_id")
         scene = scenes.get(scene_id_ref) if isinstance(scene_id_ref, str) else None
-        if scene is not None and entity_id not in scene.get("entity_ids", []):
+        if scene is not None and not _is_listed_id(scene, "entity_ids", entity_id):
             _issue(errors, f"$.entities[{entity_id}].scene_id", "Owning scene does not list this entity in entity_ids.", "relationship_mismatch")
         for component_id in _check_id_list(entity.get("component_ids"), f"$.entities[{entity_id}].component_ids", errors):
             _check_reference(component_id, components, f"$.entities[{entity_id}].component_ids", errors)
@@ -915,12 +920,12 @@ def validate_document(document: Any) -> dict[str, Any]:
         _check_reference(graph.get("scene_id"), scenes, f"$.graphs[{graph_id}].scene_id", errors)
         scene_id_ref = graph.get("scene_id")
         scene = scenes.get(scene_id_ref) if isinstance(scene_id_ref, str) else None
-        if scene is not None and graph_id not in scene.get("graph_ids", []):
+        if scene is not None and not _is_listed_id(scene, "graph_ids", graph_id):
             _issue(errors, f"$.graphs[{graph_id}].scene_id", "Owning scene does not list this graph in graph_ids.", "relationship_mismatch")
     for component_id, component in components.items():
         entity_id_ref = component.get("entity_id")
         entity = entities.get(entity_id_ref) if isinstance(entity_id_ref, str) else None
-        if entity is not None and component_id not in entity.get("component_ids", []):
+        if entity is not None and not _is_listed_id(entity, "component_ids", component_id):
             _issue(errors, f"$.components[{component_id}].entity_id", "Owning entity does not list this component in component_ids.", "relationship_mismatch")
     task_idempotency_keys: dict[str, str] = {}
     for task_id, task in agent_tasks.items():
