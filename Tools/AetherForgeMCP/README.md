@@ -14,14 +14,14 @@ Niezależny moduł serwera AETHER-FORGE dla repozytorium `ai-game-builder`.
 
 ## Canonical Game Production IR
 
-The engine-neutral project model is available in \`aether_forge.production_ir\` (schema 1.0.0). It models Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask and Provenance records with globally unique IDs, typed parameters, stable references and reciprocal ownership relationships.
+The engine-neutral project model is available in `aether_forge.production_ir` (schema 1.0.0). It models Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask and Provenance records with globally unique IDs, typed parameters, stable references and reciprocal ownership relationships.
 
-Narrative authoring data is represented independently by \`aether_forge.narrative_ir\`: immutable typed graph, node, port and edge records. Narrative IR contains declarative content and graph topology only; it has no Unity, Unreal or Godot runtime dependency and never executes narrative content. Engine-specific code and editor object paths belong exclusively in target adapters.
+Narrative authoring data is represented independently by `aether_forge.narrative_ir`: immutable typed graph, node, port and edge records. Narrative IR contains declarative content and graph topology only; it has no Unity, Unreal or Godot runtime dependency and never executes narrative content. Engine-specific code and editor object paths belong exclusively in target adapters.
 
 Implemented IR behavior:
 
-- Strict versioned JSON schema: \`schemas/game-production-ir-1.0.0.schema.json\`.
-- Supported legacy migration: \`0.9.0 → 1.0.0\`, deterministic and idempotent.
+- Strict versioned JSON schema: `schemas/game-production-ir-1.0.0.schema.json`.
+- Supported legacy migration: `0.9.0 → 1.0.0`, deterministic and idempotent.
 - Canonical JSON: sorted object keys, compact UTF-8 output, Unicode NFC normalization, stable SHA-256.
 - Limits: 8 MiB document, 64 levels of nesting, 200,000 JSON values, 50,000 records/items per collection.
 - Structural validation: unresolved and non-reciprocal references, globally duplicated IDs, typed parameter mismatches, unsupported engine IDs and media types, invalid hashes, graph port direction/type/cardinality, forbidden cycles, unreachable states and disconnected required ports. State graphs can explicitly allow cycles through `cycle_policy`.
@@ -29,11 +29,11 @@ Implemented IR behavior:
 - AssetRef URI hygiene: canonical lowercase schemes, ASCII-only references, no user credentials, query strings, fragments or control characters.
 - AgentTask integrity: dependency cycle and duplicate idempotency key checks.
 - AEF-001 bridge in both directions: export canonical IR payloads to narrative, world-sector, Android performance, asset preflight and provenance validators; import those payloads into an existing IR skeleton with explicit record IDs and no invented ownership records.
-- Read-only mapping contracts and deterministic export plans for Unity, Unreal and Godot. Export plans explicitly report \`execution: not_performed\`.
+- Read-only mapping contracts and deterministic export plans for Unity, Unreal and Godot. Export plans explicitly report `execution: not_performed`.
 
-Primary API: \`validate_document\`, \`canonical_json\`, \`canonical_sha256\`, \`serialize_document\`, \`deserialize_document\`, \`migrate_document\`, \`validate_aef001_compatibility\`, \`get_engine_mapping_contract\`, \`build_engine_export_plan\`.
+Primary API: `validate_document`, `canonical_json`, `canonical_sha256`, `serialize_document`, `deserialize_document`, `migrate_document`, `export_aef001_validation_payloads`, `import_aef001_validation_payloads`, `validate_aef001_compatibility`, `get_engine_mapping_contract`, `build_engine_export_plan`.
 
-Detailed design and validation boundaries: \`docs/architecture/canonical-game-production-ir.md\`.
+Detailed design and validation boundaries: `docs/architecture/canonical-game-production-ir.md`.
 
 
 Narzędzia MCP udostępniają: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_import_aef001_payloads`, `ir_validate_aef001` i `ir_build_engine_export_plan`. Import AEF-001 wymaga istniejącego szkieletu z jawnymi identyfikatorami World/Scene/Graph/BuildProfile/AssetRef; nie tworzy placeholderów ani losowych rekordów. Wszystkie narzędzia IR są read-only względem plików projektu i nie uruchamiają kodu silnika.
@@ -89,7 +89,7 @@ Serwer używa transportu STDIO: wejście i wyjście to pojedyncze komunikaty JSO
 python -m unittest discover -s tests -v
 ```
 
-Aktualna macierz zawiera 138 testów: 27 adaptera Unity, 19 walidatorów domenowych, 14 kontraktowych MCP i 78 testów Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance, idempotency keys, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem najnowszej macierzy 125 testów. Najnowszy workflow AEF-003 został zarejestrowany, ale GitHub zwraca joby bez kroków i bez logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
+Aktualna macierz zawiera 165 testów: 27 adaptera Unity, 19 walidatorów domenowych, 16 kontraktowych MCP i 103 testy Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance/licencji, idempotency keys, dwukierunkową interoperacyjność AEF-001, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem aktualnej macierzy AEF-003. Workflow AEF-003 jest zarejestrowany, lecz dostępne runy kończą się bez przydzielonego runnera i bez kroków/logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
 
 ## Granice MVP
 
