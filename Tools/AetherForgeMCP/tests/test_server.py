@@ -55,17 +55,27 @@ class McpProtocolTests(unittest.TestCase):
             for name in ("Assets", "Packages", "ProjectSettings"):
                 (root / name).mkdir(parents=True, exist_ok=True)
             (root / "Packages" / "manifest.json").write_text('{"dependencies":{}}')
-            call = dispatch({
-                "jsonrpc": "2.0", "id": 22, "method": "tools/call",
-                "params": {"name": "unity_plan_changes", "arguments": {
-                    "root": str(root),
-                    "operations": [{"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "a" * 64}],
-                }},
-            })
+            before = {
+                path.relative_to(root).as_posix(): path.read_bytes()
+                for path in root.rglob("*") if path.is_file()
+            }
+            params = {"name": "unity_plan_changes", "arguments": {
+                "root": str(root),
+                "operations": [{"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "a" * 64}],
+            }}
+            call = dispatch({"jsonrpc": "2.0", "id": 22, "method": "tools/call", "params": params})
+            repeated = dispatch({"jsonrpc": "2.0", "id": 23, "method": "tools/call", "params": params})
             payload = json.loads(call["result"]["content"][0]["text"])
+            repeated_payload = json.loads(repeated["result"]["content"][0]["text"])
+            after = {
+                path.relative_to(root).as_posix(): path.read_bytes()
+                for path in root.rglob("*") if path.is_file()
+            }
             self.assertTrue(payload["valid"])
             self.assertFalse(payload["executed"])
             self.assertEqual(payload["plan"][0]["execution"], "not_performed")
+            self.assertEqual(payload["plan_sha256"], repeated_payload["plan_sha256"])
+            self.assertEqual(before, after)
 
     def test_unknown_tool_and_method(self):
         unknown_tool = dispatch({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "shell_exec", "arguments": {}}})
