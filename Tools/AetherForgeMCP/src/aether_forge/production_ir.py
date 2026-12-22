@@ -1246,9 +1246,19 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
         graph_id = graph_payload.get("graph_id")
         target = graph_index.get(graph_id) if isinstance(graph_id, str) else None
         if target is None:
-            _issue(payload_errors, f"$.narrative_graphs[{index}].graph_id", "graph_id must resolve to an existing Graph in the base project.", "unresolved_reference")
+            scene_id = graph_payload.get("scene_id")
+            target_scene = scene_index.get(scene_id) if isinstance(scene_id, str) else None
+            if target_scene is None:
+                _issue(payload_errors, f"$.narrative_graphs[{index}].scene_id", "A new Graph requires an explicit scene_id that resolves to an existing Scene.", "unresolved_reference")
+                continue
+            target = {"id": graph_id, "scene_id": scene_id}
+            graph_index[graph_id] = target
+            result["graphs"].append(target)
+            target_scene["graph_ids"].append(graph_id)
+        elif "scene_id" in graph_payload and graph_payload["scene_id"] != target.get("scene_id"):
+            _issue(payload_errors, f"$.narrative_graphs[{index}].scene_id", "Imported graph scene_id does not match the existing Graph owner.", "relationship_mismatch")
             continue
-        allowed_graph_fields = {"graph_id", "start_node", "nodes", "edges", "cycle_policy", "metadata"}
+        allowed_graph_fields = {"graph_id", "scene_id", "start_node", "nodes", "edges", "cycle_policy", "metadata"}
         for field_name in sorted(set(graph_payload) - allowed_graph_fields):
             _issue(payload_errors, f"$.narrative_graphs[{index}].{field_name}", "Unknown AEF-001 narrative graph field.", "unknown_field")
         nodes_raw = graph_payload.get("nodes")
