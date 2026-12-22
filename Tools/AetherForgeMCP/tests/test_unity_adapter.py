@@ -128,15 +128,19 @@ class UnityAdapterTests(unittest.TestCase):
             )
             (root / "Packages" / "packages-lock.json").write_text(
                 '{"dependencies":{"com.unity.inputsystem":{"version":"1.11.2","source":"registry"},'
-                '"com.unity.test-framework":{"version":"1.4.5","source":"registry"}}}'
+                '"com.unity.test-framework":{"version":"1.4.5","source":"registry"},'
+                '"com.unity.modules.physics":{"version":"1.0.0","source":"builtin"}}}'
             )
             result = inspect_unity_project(str(root))
             self.assertTrue(result["valid"])
-            self.assertEqual(len(result["dependencies"]), 2)
+            self.assertEqual(len(result["dependencies"]), 3)
             input_system = next(item for item in result["dependencies"] if item["name"] == "com.unity.inputsystem")
             self.assertEqual(input_system["requested"], "1.11.2")
             self.assertEqual(input_system["resolved"], "1.11.2")
             self.assertEqual(input_system["source"], "registry")
+            transitive = next(item for item in result["dependencies"] if item["name"] == "com.unity.modules.physics")
+            self.assertIsNone(transitive["requested"])
+            self.assertEqual(transitive["resolved"], "1.0.0")
 
     def test_malformed_package_manifest_is_reported(self):
         with tempfile.TemporaryDirectory() as tmp:
