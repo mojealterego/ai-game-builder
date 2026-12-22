@@ -201,11 +201,11 @@ class NarrativeNodeIR:
             {"id", "kind", "ports", "component_id", "asset_ref_ids", "config"},
             {"id", "kind", "ports"},
         )
-        if not isinstance(value["ports"], list):
-            raise ValueError("node.ports must be an array.")
+        if not isinstance(value["ports"], list) or len(value["ports"]) > _MAX_NARRATIVE_ITEMS:
+            raise ValueError(f"node.ports must be an array of at most {_MAX_NARRATIVE_ITEMS} records.")
         raw_asset_ids = value.get("asset_ref_ids", [])
-        if not isinstance(raw_asset_ids, list):
-            raise ValueError("node.asset_ref_ids must be an array.")
+        if not isinstance(raw_asset_ids, list) or len(raw_asset_ids) > _MAX_NARRATIVE_ITEMS:
+            raise ValueError(f"node.asset_ref_ids must be an array of at most {_MAX_NARRATIVE_ITEMS} identifiers.")
         return cls(
             value["id"],
             value["kind"],
@@ -333,8 +333,14 @@ class NarrativeGraphIR:
         )
         if not isinstance(value["kind"], str) or value["kind"] != "narrative":
             raise ValueError("NarrativeGraphIR can only parse graph records with kind='narrative'.")
-        if not isinstance(value["nodes"], list) or not isinstance(value["edges"], list):
-            raise ValueError("NarrativeGraphIR nodes and edges must be arrays.")
+        if (
+            not isinstance(value["nodes"], list)
+            or not value["nodes"]
+            or len(value["nodes"]) > _MAX_NARRATIVE_ITEMS
+        ):
+            raise ValueError(f"NarrativeGraphIR nodes must be a non-empty array of at most {_MAX_NARRATIVE_ITEMS} records.")
+        if not isinstance(value["edges"], list) or len(value["edges"]) > _MAX_NARRATIVE_ITEMS:
+            raise ValueError(f"NarrativeGraphIR edges must be an array of at most {_MAX_NARRATIVE_ITEMS} records.")
         return cls(
             value["id"],
             value["scene_id"],
