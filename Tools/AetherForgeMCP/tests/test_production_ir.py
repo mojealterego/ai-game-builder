@@ -268,6 +268,27 @@ class NarrativeIRModelTests(unittest.TestCase):
                 edges=(),
             )
 
+    def test_narrative_ir_from_record_checks_array_limits_before_object_creation(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][0]["ports"] = [None] * 50001
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+        record = valid_document()["graphs"][0]
+        record["nodes"][0]["asset_ref_ids"] = ["asset-player"] * 50001
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+        record = valid_document()["graphs"][0]
+        record["nodes"] = [None] * 50001
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+        record = valid_document()["graphs"][0]
+        record["edges"] = [None] * 50001
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
     def test_narrative_ir_node_rejects_collection_limit_overflow(self):
         with self.assertRaises(ValueError):
             NarrativeNodeIR(
