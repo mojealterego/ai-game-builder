@@ -1264,12 +1264,14 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
 
     for index, graph_payload in enumerate(sections["narrative_graphs"]):
         graph_id = graph_payload.get("graph_id")
-        if isinstance(graph_id, str) and graph_id in imported_graph_ids:
+        if not isinstance(graph_id, str) or _ID_RE.fullmatch(graph_id) is None:
+            _issue(payload_errors, f"$.narrative_graphs[{index}].graph_id", "graph_id must be a canonical IR identifier.", "invalid_identifier")
+            continue
+        if graph_id in imported_graph_ids:
             _issue(payload_errors, f"$.narrative_graphs[{index}].graph_id", "Duplicate graph_id in AEF-001 import bundle.", "duplicate_reference")
             continue
-        if isinstance(graph_id, str):
-            imported_graph_ids.add(graph_id)
-        target = graph_index.get(graph_id) if isinstance(graph_id, str) else None
+        imported_graph_ids.add(graph_id)
+        target = graph_index.get(graph_id)
         if target is None:
             scene_id = graph_payload.get("scene_id")
             target_scene = scene_index.get(scene_id) if isinstance(scene_id, str) else None
