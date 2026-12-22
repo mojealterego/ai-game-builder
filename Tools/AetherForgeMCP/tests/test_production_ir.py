@@ -3,6 +3,13 @@ import json
 import random
 import unittest
 
+from aether_forge.narrative_ir import (
+    NarrativeGraphIR,
+    NarrativeNodeIR,
+    NarrativePortIR,
+    NarrativeEdgeIR,
+)
+
 from aether_forge.production_ir import (
     CURRENT_SCHEMA_VERSION,
     ENGINE_MAPPING_CONTRACTS,
@@ -182,6 +189,50 @@ def valid_document():
         }],
     }
 
+
+
+class NarrativeIRModelTests(unittest.TestCase):
+    def test_typed_narrative_ir_round_trip(self):
+        record = valid_document()["graphs"][0]
+        narrative = NarrativeGraphIR.from_record(record)
+        restored = NarrativeGraphIR.from_record(narrative.to_record())
+        self.assertEqual(restored, narrative)
+        self.assertEqual(restored.id, "graph-story")
+        self.assertEqual(restored.nodes[0].kind, "start")
+        self.assertEqual(restored.edges[0].source_port_id, "out")
+
+    def test_narrative_ir_rejects_non_narrative_graph(self):
+        record = valid_document()["graphs"][0]
+        record["kind"] = "logic"
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+    def test_narrative_ir_rejects_engine_specific_fields(self):
+        record = valid_document()["graphs"][0]
+        record["unity_prefab_path"] = "Assets/Story.prefab"
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+    def test_narrative_port_rejects_invalid_direction_and_type(self):
+        with self.assertRaises(ValueError):
+            NarrativePortIR("port-x", [], "flow")
+        with self.assertRaises(ValueError):
+            NarrativePortIR("port-x", "output", [])
+
+    def test_narrative_node_rejects_duplicate_port_ids(self):
+        port = NarrativePortIR("same", "output", "flow")
+        with self.assertRaises(ValueError):
+            NarrativeNodeIR("node-x", "scene", (port, port))
+
+    def test_narrative_ir_rejects_unhashable_node_kind_without_type_error(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][0]["kind"] = []
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+    def test_narrative_edge_requires_all_typed_identifiers(self):
+        with self.assertRaises(ValueError):
+            NarrativeEdgeIR("edge-x", "start", "", "end", "in")
 
 class CanonicalSchemaTests(unittest.TestCase):
     def test_valid_document_has_expected_record_counts(self):
