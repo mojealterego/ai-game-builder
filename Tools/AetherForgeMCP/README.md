@@ -89,7 +89,7 @@ Serwer używa transportu STDIO: wejście i wyjście to pojedyncze komunikaty JSO
 python -m unittest discover -s tests -v
 ```
 
-Aktualna macierz zawiera 165 testów: 27 adaptera Unity, 19 walidatorów domenowych, 16 kontraktowych MCP i 103 testy Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance/licencji, idempotency keys, dwukierunkową interoperacyjność AEF-001, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem aktualnej macierzy AEF-003. Workflow AEF-003 jest zarejestrowany, lecz dostępne runy kończą się bez przydzielonego runnera i bez kroków/logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
+Aktualna macierz zawiera 168 testów: 27 adaptera Unity, 19 walidatorów domenowych, 16 kontraktowych MCP i 106 testów Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance/licencji, idempotency keys, dwukierunkową interoperacyjność AEF-001, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem aktualnej macierzy AEF-003. Workflow AEF-003 jest zarejestrowany, lecz dostępne runy kończą się bez przydzielonego runnera i bez kroków/logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
 
 ## Granice MVP
 
