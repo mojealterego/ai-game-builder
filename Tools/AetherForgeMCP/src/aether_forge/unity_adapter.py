@@ -23,7 +23,7 @@ ASSET_TYPES = {
     ".ogg": "audio",
 }
 GUID_LINE = re.compile(r"(?m)^guid:\s*([0-9a-fA-F]{32})\s*$")
-GUID_REF = re.compile(r"\\bguid:\\s*([0-9a-fA-F]{32})\\b", re.IGNORECASE)
+GUID_REF = re.compile(r"\bguid:\s*([0-9a-fA-F]{32})\b", re.IGNORECASE)
 
 
 def _failure(message: str, status: str = "Error") -> dict[str, Any]:
