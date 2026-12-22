@@ -237,27 +237,27 @@ Kryteria zaliczenia:
 
 ### AEF-003 — Canonical Game Production IR
 
-**Status: IN PROGRESS — implementacja zakresu zapisana na `main`; zamknięcie zablokowane do czasu rzeczywistego przebiegu testów z kodem wyjścia 0.**
+**Status: IN PROGRESS — implementacja i integracja MCP są zapisane na `main`; zamknięcie wymaga rzeczywistego przebiegu testów z kodem wyjścia 0.**
 
 Zakres implementacyjny:
 - [x] Wersjonowany model `Project`, `World`, `Scene`, `Entity`, `Component`, `AssetRef`, `Graph`, `BuildProfile`, `AgentTask` i `Provenance`.
-- [x] Oddzielny, typowany i deklaratywny `Narrative IR`; bez wykonywalnego kodu Unity/Unreal/Godot.
+- [x] Oddzielny, typowany i deklaratywny `Narrative IR`; głęboko niemutowalny model danych, bez wykonywalnego kodu Unity/Unreal/Godot.
 - [x] Jawne identyfikatory, typowane parametry oraz relacje właścicielskie z kontrolą wzajemnej spójności.
-- [x] Schemat JSON 1.0.0 oraz deterministyczna migracja starego formatu 0.9.0 → 1.0.0.
+- [x] Schemat JSON 1.0.0 oraz deterministyczna migracja starego formatu 0.9.0 → 1.0.0, wraz z odrzucaniem pól mieszanych/niejednoznacznych.
 - [x] Kanoniczny JSON (klucze sortowane, Unicode NFC, kompaktowy UTF-8), SHA-256 i round-trip serializacji.
-- [x] Walidacja referencji, duplikatów, portów i typów, wymaganych wejść, osiągalności, cykli oraz zależności zadań. `cycle_policy` jawnie rozróżnia grafy acykliczne i dopuszczające pętle; grafy stanu dopuszczają pętle domyślnie.
-- [x] Import/eksport walidacyjny z AEF-001: narrative, world-sector, Android performance, asset preflight i provenance.
-- [x] Read-only kontrakty mapowania IR → Unity, IR → Unreal i IR → Godot; plan eksportu nie wykonuje zmian w silniku.
-- [x] Narzędzia MCP: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_validate_aef001`, `ir_build_engine_export_plan`.
-- [x] Limity wejścia, ochrona przed duplikatami kluczy JSON, NaN/Infinity, przekroczeniem rozmiaru/głębokości i niekanonicznymi URI AssetRef.
+- [x] Walidacja referencji, duplikatów, portów i typów, wymaganych wejść, osiągalności, silnie spójnych komponentów cyklicznych oraz zależności zadań. `cycle_policy` jawnie rozróżnia grafy acykliczne i dopuszczające pętle; grafy stanu dopuszczają pętle domyślnie i wymagają stanu początkowego, a grafy logiczne/danych bez startu sprawdzają wszystkie korzenie.
+- [x] Dwukierunkowa interoperacyjność AEF-001: eksport danych IR z zachowaniem `graph_id` i `scene_id`; import payloadów do jawnego szkieletu IR z deterministycznymi ID Provenance, kontrolą licencji/hashy i ponowną walidacją. Nowy Graph może powstać wyłącznie z jawnym `scene_id` wskazującym istniejącą Scene.
+- [x] Read-only kontrakty mapowania IR → Unity, IR → Unreal i IR → Godot; plan eksportu jest deterministyczny i nie wykonuje zmian w silniku.
+- [x] Narzędzia MCP: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_import_aef001_payloads`, `ir_validate_aef001`, `ir_build_engine_export_plan`.
+- [x] Limity wejścia, ochrona przed duplikatami kluczy JSON, NaN/Infinity, przekroczeniem rozmiaru/głębokości, niekanonicznymi URI AssetRef i przekroczeniem zasobów Narrative IR.
 
 **Testy i dowody:**
-- Napisano 78 testów dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 138 przypadków (27 Unity Adapter + 19 AEF-001 domain + 14 MCP + 78 IR).
-- Pokrycie obejmuje stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów, błędne referencje, cykle i mapowania wszystkich trzech silników.
-- Workflow `AEF-003 Canonical Production IR Tests` jest aktywny. Najnowszy zarejestrowany run dla tego etapu: `51030239511`; GitHub zwrócił dla obu jobów `failure`, ale bez przypisanego runnera, kroków i logów (`runner_id=0`, `steps=[]`, `logs_url=null`). Nie ma zatem wiarygodnego dowodu, że testy zostały uruchomione. Próba lokalnego uruchomienia zdalnego joba testowego była niedostępna z powodu wymogu płatnego rozliczenia; nie traktować jej jako testu.
+- Napisano 103 testy dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 165 przypadków (27 Unity Adapter + 19 AEF-001 domain + 16 MCP + 103 IR).
+- Pokrycie obejmuje stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów, błędne/niejednoznaczne referencje, cykle i osiągalność, dwukierunkowy import/eksport AEF-001, provenance/licencje, integrację MCP i mapowania wszystkich trzech silników.
+- Najnowszy potwierdzony run `AEF-003 Canonical Production IR Tests`: `51030239511`; GitHub zwrócił dla obu jobów `failure`, ale bez przypisanego runnera, kroków, logów i artefaktów. Nie jest to dowód błędu testów ani dowód ich wykonania. Próba uruchomienia zdalnej maszyny testowej była niedostępna z powodu wymogu płatnego rozliczenia; nie traktować jej jako testu.
 - **Nie deklarować PASS ani DONE.** Testy nie zostały potwierdzone uruchomieniem w środowisku wykonawczym. Konieczny jest kompletny przebieg `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v` z kodem 0; po pierwszym rzeczywistym błędzie poprawić kod i powtórzyć całą macierz.
 
-**Granice aktualnej implementacji:** mapping kontrakty Unity/Unreal/Godot są manifestami i nie stanowią jeszcze kompilatorów ani edytorowych adapterów wykonawczych. AEF-003 nie zapisuje plików projektu, nie importuje assetów i nie uruchamia skryptów silnikowych.
+**Granice aktualnej implementacji:** kontrakty Unity/Unreal/Godot są manifestami mapowania i nie stanowią jeszcze kompilatorów ani edytorowych adapterów wykonawczych. AEF-003 nie zapisuje plików projektu, nie importuje assetów do silnika i nie uruchamia skryptów silnikowych.
 
 **STOP CONDITION:** AEF-003 pozostaje otwarty do przejścia pełnej weryfikacji. Nie rozpoczynać AEF-004.
 
