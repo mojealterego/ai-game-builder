@@ -13,6 +13,7 @@ MAX_FILES = 50_000
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 512 * 1024 * 1024
 MAX_SCAN_SECONDS = 30.0
+MAX_PLAN_OPERATIONS = 1000
 ASSET_TYPES = {
     ".unity": "scene", ".prefab": "prefab", ".cs": "script", ".mat": "material",
     ".png": "texture", ".jpg": "texture", ".jpeg": "texture", ".tga": "texture",
@@ -22,7 +23,7 @@ ASSET_TYPES = {
     ".ogg": "audio",
 }
 GUID_LINE = re.compile(r"(?m)^guid:\s*([0-9a-fA-F]{32})\s*$")
-GUID_REF = re.compile(r"(?<![0-9a-fA-F])([0-9a-fA-F]{32})(?![0-9a-fA-F])")
+GUID_REF = re.compile(r"\\bguid:\\s*([0-9a-fA-F]{32})\\b", re.IGNORECASE)
 
 
 def _failure(message: str, status: str = "Error") -> dict[str, Any]:
@@ -205,6 +206,10 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
 
     owners: dict[str, list[str]] = {}
     for path in files:
+        try:
+            _check_deadline(deadline)
+        except TimeoutError as exc:
+            return _failure(str(exc))
         if path.name.endswith(".meta"):
             guid = _guid(path)
             if guid:
@@ -215,6 +220,10 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
     missing_refs: list[dict[str, str]] = []
     unknown_types: dict[str, int] = {}
     for path in files:
+        try:
+            _check_deadline(deadline)
+        except TimeoutError as exc:
+            return _failure(str(exc))
         if path.name.endswith(".meta"):
             continue
         relative = path.relative_to(root).as_posix()
@@ -245,6 +254,8 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
                     for reference in sorted(set(value.lower() for value in GUID_REF.findall(content))):
                         if reference not in owners:
                             missing_refs.append({"source": relative, "guid": reference})
+        except TimeoutError as exc:
+            return _failure(str(exc))
         except (OSError, UnicodeError) as exc:
             warnings.append(f"Nie można odczytać {relative}: {exc.__class__.__name__}.")
 
@@ -306,6 +317,12 @@ def plan_unity_changes(root_value: Any, operations: Any) -> dict[str, Any]:
             "valid": False, "status": "Error", "errors": ["operations musi być niepustą tablicą."],
             "plan": [], "executed": False,
         }
+    if len(operations) > MAX_PLAN_OPERATIONS:
+        return {
+            "valid": False, "status": "Error",
+            "errors": [f"Plan przekracza limit {MAX_PLAN_OPERATIONS} operacji."],
+            "plan": [], "executed": False,
+        }
     try:
         root = _project_root(root_value)
         deadline = time.monotonic() + MAX_SCAN_SECONDS
@@ -322,6 +339,13 @@ def plan_unity_changes(root_value: Any, operations: Any) -> dict[str, Any]:
     seen: set[str] = set()
 
     for index, item in enumerate(operations):
+        try:
+            _check_deadline(deadline)
+        except TimeoutError as exc:
+            return {
+                "valid": False, "status": "Error", "errors": [str(exc)],
+                "plan": [], "executed": False,
+            }
         if not isinstance(item, dict) or set(item) - {"action", "path", "content_sha256"}:
             errors.append(f"operations[{index}] ma nieprawidłowy kształt.")
             continue
