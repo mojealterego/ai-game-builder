@@ -536,9 +536,11 @@ def _validate_parameters(component: dict[str, Any], path: str, errors: list[dict
 def _port_type_compatible(source_type: str, target_type: str) -> bool:
     if source_type == target_type:
         return True
-    if source_type == "integer" and target_type == "number":
+    if source_type == "flow" or target_type == "flow":
+        return False
+    if source_type == "any" or target_type == "any":
         return True
-    if target_type == "any" and source_type != "flow":
+    if source_type == "integer" and target_type == "number":
         return True
     return False
 
