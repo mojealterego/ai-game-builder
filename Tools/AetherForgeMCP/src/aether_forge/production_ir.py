@@ -285,8 +285,6 @@ def migrate_document(document: Any) -> dict[str, Any]:
                     "path": f"$.graphs[{graph_index}].nodes",
                     "message": "Legacy graph nodes must be objects.",
                 }])
-            if not isinstance(node, dict):
-                continue
             node_kind = node.get("kind", "scene")
             if node_kind == "start":
                 start_nodes.append(node.get("id"))
