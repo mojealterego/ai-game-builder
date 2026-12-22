@@ -836,11 +836,31 @@ def validate_document(document: Any) -> dict[str, Any]:
                         parsed_uri = urlsplit(uri)
                         scheme = parsed_uri.scheme.lower()
                         authority = parsed_uri.netloc
+                        hostname = parsed_uri.hostname
+                        has_credentials = parsed_uri.username is not None or parsed_uri.password is not None
                     except ValueError:
                         scheme = ""
                         authority = ""
-                    if scheme not in {"asset", "https", "ipfs"} or not authority or parsed_uri.scheme != scheme:
-                        _issue(errors, f"{path}.uri", "Canonical AssetRef URI must use asset://, https:// or ipfs:// with a non-empty authority.", "engine_coupling")
+                        hostname = None
+                        has_credentials = True
+                    uri_has_controls = any(ord(character) <= 32 or ord(character) == 127 for character in uri)
+                    if (
+                        scheme not in {"asset", "https", "ipfs"}
+                        or not authority
+                        or not hostname
+                        or parsed_uri.scheme != scheme
+                        or not uri.isascii()
+                        or uri_has_controls
+                        or has_credentials
+                        or parsed_uri.query
+                        or parsed_uri.fragment
+                    ):
+                        _issue(
+                            errors,
+                            f"{path}.uri",
+                            "Canonical AssetRef URI must use lowercase asset://, https:// or ipfs:// with an ASCII hostname/authority and no credentials, query, fragment or control characters.",
+                            "invalid_asset_uri",
+                        )
                 if not isinstance(record.get("media_type"), str) or _MEDIA_TYPE_RE.fullmatch(record.get("media_type", "")) is None:
                     _issue(errors, f"{path}.media_type", "media_type must be a valid type/subtype media type.", "invalid_media_type")
                 if not isinstance(record.get("content_sha256"), str) or _SHA256_RE.fullmatch(record.get("content_sha256", "")) is None:
