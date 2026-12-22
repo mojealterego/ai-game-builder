@@ -9,6 +9,8 @@ import time
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterator
 
+from .ports import UnityProjectPort
+
 MAX_FILES = 50_000
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 512 * 1024 * 1024
@@ -357,3 +359,13 @@ def plan_unity_changes(root_value: Any, operations: Any) -> dict[str, Any]:
         "valid": not errors, "status": "Success" if not errors else "Error",
         "errors": errors, "plan": plan, "executed": False,
     }
+
+
+class FilesystemUnityProjectAdapter:
+    """Concrete, read-only filesystem adapter implementing the Unity project port."""
+
+    def inspect_project(self, root: str) -> dict[str, Any]:
+        return inspect_unity_project(root)
+
+    def plan_changes(self, root: str, operations: list[dict[str, Any]]) -> dict[str, Any]:
+        return plan_unity_changes(root, operations)
