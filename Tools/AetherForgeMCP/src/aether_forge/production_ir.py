@@ -486,6 +486,8 @@ def _validate_graph(
     kind = graph.get("kind")
     if not isinstance(kind, str) or kind not in _GRAPH_KINDS:
         _issue(errors, f"{path}.kind", f"Unsupported graph kind {kind!r}.", "unsupported_type")
+    if "metadata" in graph and not isinstance(graph["metadata"], dict):
+        _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
     nodes_raw = graph.get("nodes")
     edges_raw = graph.get("edges")
     if not isinstance(nodes_raw, list) or len(nodes_raw) > MAX_COLLECTION_ITEMS:
@@ -797,7 +799,8 @@ def validate_document(document: Any) -> dict[str, Any]:
                 _validate_graph(record, path, components, assets, errors)
             elif name == "build_profiles":
                 _check_object(record, path, {"id", "project_id", "engine", "target_platform", "settings"}, {"id", "project_id", "engine", "target_platform", "settings", "android_performance"}, errors)
-                _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
+                if record.get("project_id") != project_id:
+                    _issue(errors, f"{path}.project_id", "Project reference must resolve to the root project.", "unresolved_reference")
                 if not isinstance(record.get("engine"), str) or record.get("engine") not in _ENGINE_IDS:
                     _issue(errors, f"{path}.engine", f"Unsupported engine {record.get('engine')!r}.", "unsupported_engine")
                 _check_text(record.get("target_platform"), f"{path}.target_platform", errors, max_length=128)
@@ -807,7 +810,8 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _issue(errors, f"{path}.android_performance", "android_performance must be an object.", "type_error")
             elif name == "agent_tasks":
                 _check_object(record, path, {"id", "project_id", "task_type", "status", "input", "depends_on"}, {"id", "project_id", "task_type", "status", "input", "output", "depends_on", "idempotency_key"}, errors)
-                _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
+                if record.get("project_id") != project_id:
+                    _issue(errors, f"{path}.project_id", "Project reference must resolve to the root project.", "unresolved_reference")
                 _check_text(record.get("task_type"), f"{path}.task_type", errors, max_length=128)
                 if not isinstance(record.get("status"), str) or record.get("status") not in _TASK_STATUSES:
                     _issue(errors, f"{path}.status", f"Unsupported task status {record.get('status')!r}.", "unsupported_status")
