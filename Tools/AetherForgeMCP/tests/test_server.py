@@ -7,6 +7,22 @@ from pathlib import Path
 from aether_forge.server import dispatch, serve
 
 
+def valid_ir_document():
+    return {
+        "schema_version": "1.0.0",
+        "project": {"id": "project-test", "name": "Test Project"},
+        "worlds": [],
+        "scenes": [],
+        "entities": [],
+        "components": [],
+        "asset_refs": [],
+        "graphs": [],
+        "build_profiles": [],
+        "agent_tasks": [],
+        "provenance": [],
+    }
+
+
 class McpProtocolTests(unittest.TestCase):
     def test_initialize_negotiates_protocol(self):
         response = dispatch({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25"}})
@@ -17,6 +33,11 @@ class McpProtocolTests(unittest.TestCase):
         listing = dispatch({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
         names = {tool["name"] for tool in listing["result"]["tools"]}
         self.assertIn("narrative_validate_graph", names)
+        self.assertIn("ir_validate_document", names)
+        self.assertIn("ir_canonicalize_document", names)
+        self.assertIn("ir_migrate_document", names)
+        self.assertIn("ir_validate_aef001", names)
+        self.assertIn("ir_build_engine_export_plan", names)
         call = dispatch({
             "jsonrpc": "2.0", "id": 3, "method": "tools/call",
             "params": {"name": "android_validate_profile", "arguments": {
@@ -27,6 +48,70 @@ class McpProtocolTests(unittest.TestCase):
         })
         self.assertEqual(call["result"]["content"][0]["type"], "text")
         self.assertIn('"valid": true', call["result"]["content"][0]["text"])
+
+
+    def test_ir_validate_and_canonicalize_tools(self):
+        document = valid_ir_document()
+        validation = dispatch({
+            "jsonrpc": "2.0", "id": 31, "method": "tools/call",
+            "params": {"name": "ir_validate_document", "arguments": {"document": document}},
+        })
+        validation_payload = json.loads(validation["result"]["content"][0]["text"])
+        self.assertTrue(validation_payload["valid"])
+
+        canonical = dispatch({
+            "jsonrpc": "2.0", "id": 32, "method": "tools/call",
+            "params": {"name": "ir_canonicalize_document", "arguments": {"document": document}},
+        })
+        canonical_payload = json.loads(canonical["result"]["content"][0]["text"])
+        self.assertTrue(canonical_payload["valid"])
+        self.assertEqual(len(canonical_payload["sha256"]), 64)
+        self.assertIn('"schema_version":"1.0.0"', canonical_payload["canonical_json"])
+
+    def test_ir_migration_and_aef001_interop_tools(self):
+        legacy = valid_ir_document()
+        legacy["schema_version"] = "0.9.0"
+        legacy["assets"] = legacy.pop("asset_refs")
+        legacy["narrative_graphs"] = legacy.pop("graphs")
+        migrated = dispatch({
+            "jsonrpc": "2.0", "id": 33, "method": "tools/call",
+            "params": {"name": "ir_migrate_document", "arguments": {"document": legacy}},
+        })
+        migrated_payload = json.loads(migrated["result"]["content"][0]["text"])
+        self.assertTrue(migrated_payload["valid"])
+        self.assertEqual(migrated_payload["schema_version"], "1.0.0")
+
+        compatibility = dispatch({
+            "jsonrpc": "2.0", "id": 34, "method": "tools/call",
+            "params": {"name": "ir_validate_aef001", "arguments": {"document": valid_ir_document()}},
+        })
+        compatibility_payload = json.loads(compatibility["result"]["content"][0]["text"])
+        self.assertTrue(compatibility_payload["valid"])
+
+    def test_ir_engine_export_plan_is_read_only(self):
+        plan = dispatch({
+            "jsonrpc": "2.0", "id": 35, "method": "tools/call",
+            "params": {
+                "name": "ir_build_engine_export_plan",
+                "arguments": {"document": valid_ir_document(), "engine": "unreal"},
+            },
+        })
+        payload = json.loads(plan["result"]["content"][0]["text"])
+        self.assertEqual(payload["engine"], "unreal")
+        self.assertEqual(payload["execution"], "not_performed")
+
+    def test_ir_tool_rejects_malformed_documents_without_mutation(self):
+        document = valid_ir_document()
+        document["project"]["id"] = "../invalid"
+        before = json.loads(json.dumps(document))
+        response = dispatch({
+            "jsonrpc": "2.0", "id": 36, "method": "tools/call",
+            "params": {"name": "ir_canonicalize_document", "arguments": {"document": document}},
+        })
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertTrue(response["result"]["isError"])
+        self.assertFalse(payload["valid"])
+        self.assertEqual(document, before)
 
     def test_unity_tools_are_exposed_and_inspection_is_read_only(self):
         with tempfile.TemporaryDirectory() as tmp:
