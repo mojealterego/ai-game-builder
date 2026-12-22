@@ -1,16 +1,13 @@
-"""Application ports used by engine adapters, independent of transport implementations."""
+"""Transport-independent application ports for engine adapters."""
 from __future__ import annotations
 
-from typing import Any, Protocol
+from dataclasses import dataclass
+from typing import Any, Callable
 
 
-class UnityProjectPort(Protocol):
-    """Domain-facing contract for inspecting and planning Unity project operations."""
+@dataclass(frozen=True)
+class UnityProjectPort:
+    """Typed domain boundary for read-only Unity project operations."""
 
-    def inspect_project(self, root: str) -> dict[str, Any]:
-        """Return a read-only inventory of a Unity project."""
-        ...
-
-    def plan_changes(self, root: str, operations: list[dict[str, Any]]) -> dict[str, Any]:
-        """Validate a proposed change set without executing it."""
-        ...
+    inspect_project: Callable[[str], dict[str, Any]]
+    plan_changes: Callable[[str, list[dict[str, Any]]], dict[str, Any]]
