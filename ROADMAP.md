@@ -243,7 +243,7 @@ Zakres implementacyjny:
 - [x] Wersjonowany model `Project`, `World`, `Scene`, `Entity`, `Component`, `AssetRef`, `Graph`, `BuildProfile`, `AgentTask` i `Provenance`.
 - [x] Oddzielny, typowany i deklaratywny `Narrative IR`; głęboko niemutowalny model danych, bez wykonywalnego kodu Unity/Unreal/Godot.
 - [x] Jawne identyfikatory, typowane parametry oraz relacje właścicielskie z kontrolą wzajemnej spójności.
-- [x] Schemat JSON 1.0.0 oraz deterministyczna migracja starego formatu 0.9.0 → 1.0.0, wraz z odrzucaniem pól mieszanych/niejednoznacznych.
+- [x] Schemat JSON 1.0.0 oraz deterministyczna migracja starego formatu 0.9.0 → 1.0.0, wraz z odrzucaniem pól mieszanych/niejednoznacznych i wyliczaniem brakujących kluczy idempotencji AgentTask.
 - [x] Kanoniczny JSON (klucze sortowane, Unicode NFC, kompaktowy UTF-8), SHA-256 i round-trip serializacji.
 - [x] Walidacja referencji, duplikatów, portów i typów, wymaganych wejść, osiągalności, silnie spójnych komponentów cyklicznych oraz zależności zadań. `cycle_policy` jawnie rozróżnia grafy acykliczne i dopuszczające pętle; grafy stanu dopuszczają pętle domyślnie i wymagają stanu początkowego, a grafy logiczne/danych bez startu sprawdzają wszystkie korzenie.
 - [x] Dwukierunkowa interoperacyjność AEF-001: eksport danych IR z zachowaniem `graph_id` i `scene_id`; import payloadów do jawnego szkieletu IR z deterministycznymi ID Provenance, kontrolą licencji/hashy i ponowną walidacją. Nowy Graph może powstać wyłącznie z jawnym `scene_id` wskazującym istniejącą Scene.
@@ -252,7 +252,7 @@ Zakres implementacyjny:
 - [x] Limity wejścia, ochrona przed duplikatami kluczy JSON, NaN/Infinity, przekroczeniem rozmiaru/głębokości, niekanonicznymi URI AssetRef i przekroczeniem zasobów Narrative IR.
 
 **Testy i dowody:**
-- Napisano 106 testów dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 168 przypadków (27 Unity Adapter + 19 AEF-001 domain + 16 MCP + 106 IR).
+- Napisano 109 testów dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 171 przypadków (27 Unity Adapter + 19 AEF-001 domain + 16 MCP + 109 IR).
 - Pokrycie obejmuje stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów (w tym łączny budżet bajtów NarrativeGraphIR), błędne/niejednoznaczne referencje, cykle i osiągalność, dwukierunkowy import/eksport AEF-001, odrzucanie niepoprawnych identyfikatorów importu, provenance/licencje, integrację MCP i mapowania wszystkich trzech silników.
 - Najnowszy potwierdzony run `AEF-003 Canonical Production IR Tests`: `51030239511`; GitHub zwrócił dla obu jobów `failure`, ale bez przypisanego runnera, kroków, logów i artefaktów. Nie jest to dowód błędu testów ani dowód ich wykonania. Próba uruchomienia zdalnej maszyny testowej była niedostępna z powodu wymogu płatnego rozliczenia; nie traktować jej jako testu.
 - **Nie deklarować PASS ani DONE.** Testy nie zostały potwierdzone uruchomieniem w środowisku wykonawczym. Konieczny jest kompletny przebieg `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v` z kodem 0; po pierwszym rzeczywistym błędzie poprawić kod i powtórzyć całą macierz.
