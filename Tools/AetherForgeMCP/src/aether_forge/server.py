@@ -10,6 +10,15 @@ from typing import Any, TextIO
 from . import __version__
 from .ports import UnityProjectPort
 from .unity_adapter import FilesystemUnityProjectAdapter
+from .production_ir import (
+    IRValidationError,
+    build_engine_export_plan,
+    canonical_sha256,
+    migrate_document,
+    serialize_document,
+    validate_aef001_compatibility,
+    validate_document,
+)
 from .domain import (
     build_provenance_entry,
     preflight_asset,
@@ -28,6 +37,38 @@ UNITY_PROJECT_PORT = UnityProjectPort(
 )
 
 TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "ir_validate_document",
+        "title": "Validate Canonical Game Production IR",
+        "description": "Validates the versioned engine-neutral project model, references, relationships, typed parameters and graph integrity. No engine execution or project writes.",
+        "inputSchema": {"type": "object", "required": ["document"], "properties": {"document": {"type": "object"}}, "additionalProperties": False},
+    },
+    {
+        "name": "ir_canonicalize_document",
+        "title": "Canonicalize Game Production IR",
+        "description": "Validates and returns deterministic canonical JSON and SHA-256 for an IR document.",
+        "inputSchema": {"type": "object", "required": ["document"], "properties": {"document": {"type": "object"}}, "additionalProperties": False},
+    },
+    {
+        "name": "ir_migrate_document",
+        "title": "Migrate Game Production IR",
+        "description": "Deterministically migrates supported legacy IR schema 0.9.0 to current schema 1.0.0, then validates it.",
+        "inputSchema": {"type": "object", "required": ["document"], "properties": {"document": {"type": "object"}}, "additionalProperties": False},
+    },
+    {
+        "name": "ir_validate_aef001",
+        "title": "Run AEF-001 validators on Canonical IR",
+        "description": "Runs the existing narrative, world-sector, Android performance, asset preflight and provenance validators over a valid canonical IR document.",
+        "inputSchema": {"type": "object", "required": ["document"], "properties": {"document": {"type": "object"}}, "additionalProperties": False},
+    },
+    {
+        "name": "ir_build_engine_export_plan",
+        "title": "Build engine export mapping plan",
+        "description": "Builds a deterministic, read-only mapping manifest for Unity, Unreal or Godot. Never executes an engine or writes a project.",
+        "inputSchema": {"type": "object", "required": ["document", "engine"], "properties": {
+            "document": {"type": "object"}, "engine": {"type": "string", "enum": ["unity", "unreal", "godot"]}
+        }, "additionalProperties": False},
+    },
     {
         "name": "unity_inspect_project",
         "title": "Inspect Unity project",
@@ -96,6 +137,11 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 _TOOL_FUNCTIONS = {
+    "ir_validate_document": lambda args: validate_document(args["document"]),
+    "ir_canonicalize_document": lambda args: _canonicalize_ir_tool(args["document"]),
+    "ir_migrate_document": lambda args: _migrate_ir_tool(args["document"]),
+    "ir_validate_aef001": lambda args: validate_aef001_compatibility(args["document"]),
+    "ir_build_engine_export_plan": lambda args: build_engine_export_plan(args["document"], args["engine"]),
     "unity_inspect_project": lambda args: UNITY_PROJECT_PORT.inspect_project(args["root"]),
     "unity_plan_changes": lambda args: UNITY_PROJECT_PORT.plan_changes(args["root"], args["operations"]),
     "narrative_validate_graph": validate_narrative_graph,
@@ -104,6 +150,27 @@ _TOOL_FUNCTIONS = {
     "asset_preflight": preflight_asset,
     "provenance_build_entry": build_provenance_entry,
 }
+
+
+def _canonicalize_ir_tool(document: Any) -> dict[str, Any]:
+    validation = validate_document(document)
+    if not validation["valid"]:
+        return {"valid": False, "errors": validation["errors"]}
+    canonical = serialize_document(document)
+    return {
+        "valid": True,
+        "schema_version": validation["schema_version"],
+        "canonical_json": canonical,
+        "sha256": canonical_sha256(document),
+    }
+
+
+def _migrate_ir_tool(document: Any) -> dict[str, Any]:
+    migrated = migrate_document(document)
+    validation = validate_document(migrated)
+    if not validation["valid"]:
+        return {"valid": False, "errors": validation["errors"]}
+    return {"valid": True, "document": migrated, "schema_version": validation["schema_version"]}
 
 
 def _rpc_result(request_id: Any, result: Any) -> dict[str, Any]:
