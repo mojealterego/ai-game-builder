@@ -30,7 +30,7 @@ Inspekcja obejmuje:
 - raport rozszerzeń plików w `Assets/`, których adapter nie klasyfikuje;
 - ograniczenia liczby plików, rozmiaru tekstu i hashowania assetów.
 
-Adapter nie uruchamia Unity Editor, nie wykonuje C#, nie importuje assetów, nie zapisuje ani nie usuwa plików. Nie jest jeszcze wtyczką edytora Unity ani kanałem IPC z działającym procesem edytora. Dry-run jest planem i walidacją — nie wykonaniem zmian.
+Adapter implementuje jawny kontrakt `UnityProjectPort` zdefiniowany poza transportem MCP; serwer MCP wywołuje port, a nie logikę filesystem bezpośrednio. Adapter nie uruchamia Unity Editor, nie wykonuje C#, nie importuje assetów, nie zapisuje ani nie usuwa plików. Nie jest jeszcze wtyczką edytora Unity ani kanałem IPC z działającym procesem edytora. Dry-run jest planem i walidacją — nie wykonaniem zmian.
 
 ## Bezpieczeństwo i ograniczenia
 
