@@ -5,7 +5,7 @@
 **Cel produktu:** jedno środowisko do projektowania, generowania, walidowania, uruchamiania i wydawania gier 2D, 3D, Indie/AA i AAA.  
 **Zasada nadrzędna:** AETHER-FORGE jest platformą produkcyjną i serwerem orkiestrującym. MCP jest jednym z adapterów wejścia/wyjścia, a nie granicą produktu.
 
-> Ten plik jest planem realizacji. Nie oznacza, że opisane moduły już istnieją. **AEF-002 jest ukończony (2026-12-22).** Następny w kolejności jest AEF-003; nie został rozpoczęty w tej sesji. Nie rozpoczynać kolejnych etapów przed ukończeniem i przetestowaniem bieżącego.
+> Ten plik jest planem realizacji i źródłem prawdy o stanie prac. **AEF-002 jest ukończony (2026-12-22). AEF-003 jest aktualnie realizowany.** Nie rozpoczynać kolejnych etapów przed pełną implementacją, uruchomieniem testów i zamknięciem bieżącego kroku.
 
 ---
 
@@ -236,20 +236,30 @@ Kryteria zaliczenia:
 **STOP CONDITION:** AEF-002 jest zamknięty. Następny punkt roadmapy to **AEF-003 — Canonical Game Production IR**. Nie rozpoczęto go w tej sesji.
 
 ### AEF-003 — Canonical Game Production IR
-1. Wprowadzenie wersjonowanego schematu projektu: Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask i Provenance.
-2. Oddzielenie Narrative IR od silnikowego kodu gry.
-3. Jawne identyfikatory i typowane parametry, bez zależności od formatu Unity lub Unreal.
-4. Wersjonowanie schematów, migracje i kompatybilność wsteczna.
-5. Deterministyczna serializacja, kanoniczny JSON i hash treści.
-6. Walidacja referencji, cykli, typów danych, portów i nieosiągalnych stanów.
-7. Import/eksport testowych danych z istniejących walidatorów AEF-001.
-8. Kontrakty dla mapowania IR → Unity, IR → Unreal i IR → Godot.
 
-Kryteria zaliczenia:
-- stabilny hash dla identycznego modelu;
-- migracje starych wersji z testami round-trip;
-- fuzzing nieprawidłowych struktur i limit głębokości/rozmiaru;
-- żadnego zależnego od kolejności map lub losowych identyfikatorów wyniku.
+**Status: IN PROGRESS — implementacja zakresu zapisana na `main`; zamknięcie zablokowane do czasu rzeczywistego przebiegu testów z kodem wyjścia 0.**
+
+Zakres implementacyjny:
+- [x] Wersjonowany model `Project`, `World`, `Scene`, `Entity`, `Component`, `AssetRef`, `Graph`, `BuildProfile`, `AgentTask` i `Provenance`.
+- [x] Oddzielny, typowany i deklaratywny `Narrative IR`; bez wykonywalnego kodu Unity/Unreal/Godot.
+- [x] Jawne identyfikatory, typowane parametry oraz relacje właścicielskie z kontrolą wzajemnej spójności.
+- [x] Schemat JSON 1.0.0 oraz deterministyczna migracja starego formatu 0.9.0 → 1.0.0.
+- [x] Kanoniczny JSON (klucze sortowane, Unicode NFC, kompaktowy UTF-8), SHA-256 i round-trip serializacji.
+- [x] Walidacja referencji, duplikatów, portów i typów, wymaganych wejść, osiągalności, cykli oraz zależności zadań. `cycle_policy` jawnie rozróżnia grafy acykliczne i dopuszczające pętle; grafy stanu dopuszczają pętle domyślnie.
+- [x] Import/eksport walidacyjny z AEF-001: narrative, world-sector, Android performance, asset preflight i provenance.
+- [x] Read-only kontrakty mapowania IR → Unity, IR → Unreal i IR → Godot; plan eksportu nie wykonuje zmian w silniku.
+- [x] Narzędzia MCP: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_validate_aef001`, `ir_build_engine_export_plan`.
+- [x] Limity wejścia, ochrona przed duplikatami kluczy JSON, NaN/Infinity, przekroczeniem rozmiaru/głębokości i niekanonicznymi URI AssetRef.
+
+**Testy i dowody:**
+- Napisano 78 testów dla Canonical IR/Narrative IR; cała aktualna macierz repozytorium zawiera 138 przypadków (27 Unity Adapter + 19 AEF-001 domain + 14 MCP + 78 IR).
+- Pokrycie obejmuje stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów, błędne referencje, cykle i mapowania wszystkich trzech silników.
+- Workflow `AEF-003 Canonical Production IR Tests` jest aktywny. Najnowszy zarejestrowany run dla tego etapu: `51030239511`; GitHub zwrócił dla obu jobów `failure`, ale bez przypisanego runnera, kroków i logów (`runner_id=0`, `steps=[]`, `logs_url=null`). Nie ma zatem wiarygodnego dowodu, że testy zostały uruchomione. Próba lokalnego uruchomienia zdalnego joba testowego była niedostępna z powodu wymogu płatnego rozliczenia; nie traktować jej jako testu.
+- **Nie deklarować PASS ani DONE.** Testy nie zostały potwierdzone uruchomieniem w środowisku wykonawczym. Konieczny jest kompletny przebieg `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v` z kodem 0; po pierwszym rzeczywistym błędzie poprawić kod i powtórzyć całą macierz.
+
+**Granice aktualnej implementacji:** mapping kontrakty Unity/Unreal/Godot są manifestami i nie stanowią jeszcze kompilatorów ani edytorowych adapterów wykonawczych. AEF-003 nie zapisuje plików projektu, nie importuje assetów i nie uruchamia skryptów silnikowych.
+
+**STOP CONDITION:** AEF-003 pozostaje otwarty do przejścia pełnej weryfikacji. Nie rozpoczynać AEF-004.
 
 ### AEF-004 — Dual Graph Overlay Runtime
 1. Model Mind Map jako grafu przepływu ekranów, poziomów, światów i stanów globalnych.
