@@ -852,8 +852,8 @@ def validate_document(document: Any) -> dict[str, Any]:
                         or not uri.isascii()
                         or uri_has_controls
                         or has_credentials
-                        or parsed_uri.query
-                        or parsed_uri.fragment
+                        or "?" in uri
+                        or "#" in uri
                     ):
                         _issue(
                             errors,
