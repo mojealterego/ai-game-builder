@@ -1,69 +1,172 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+from aether_forge import unity_adapter
 from aether_forge.unity_adapter import inspect_unity_project, plan_unity_changes
+
 
 class UnityAdapterTests(unittest.TestCase):
     def make_project(self, root):
-        for name in ("Assets","Packages","ProjectSettings"):
-            (root/name).mkdir(parents=True,exist_ok=True)
-        (root/"ProjectSettings"/"ProjectVersion.txt").write_text("m_EditorVersion: 6000.0.20f1\n")
-        (root/"Packages"/"manifest.json").write_text('{"dependencies":{}}')
-        (root/"Assets"/"Scene.unity").write_text("guid: "+"b"*32)
-        (root/"Assets"/"Scene.unity.meta").write_text("guid: "+"a"*32)
-        (root/"Assets"/"Player.cs").write_text("class Player {}")
-        (root/"Assets"/"Player.cs.meta").write_text("guid: "+"b"*32)
+        for name in ("Assets", "Packages", "ProjectSettings"):
+            (root / name).mkdir(parents=True, exist_ok=True)
+        (root / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.0.20f1\n")
+        (root / "Packages" / "manifest.json").write_text('{"dependencies":{}}')
+        (root / "Assets" / "Scene.unity").write_text("guid: " + "b" * 32)
+        (root / "Assets" / "Scene.unity.meta").write_text("guid: " + "a" * 32)
+        (root / "Assets" / "Player.cs").write_text("class Player {}")
+        (root / "Assets" / "Player.cs.meta").write_text("guid: " + "b" * 32)
         return root
 
-    def test_inventory_deterministic_and_read_only(self):
+    def test_inventory_is_deterministic_and_read_only(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=self.make_project(Path(tmp)/"Game")
-            before={p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob("*") if p.is_file()}
-            first=inspect_unity_project(str(root)); second=inspect_unity_project(str(root))
-            after={p.relative_to(root).as_posix():p.read_bytes() for p in root.rglob("*") if p.is_file()}
-            self.assertTrue(first["valid"]); self.assertEqual(first,second); self.assertEqual(before,after)
-            self.assertEqual(first["project"]["unity_version"],"6000.0.20f1")
-            self.assertEqual(first["stats"]["scene_count"],1)
+            root = self.make_project(Path(tmp) / "Game")
+            before = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            first = inspect_unity_project(str(root))
+            second = inspect_unity_project(str(root))
+            after = {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+            self.assertTrue(first["valid"])
+            self.assertEqual(first, second)
+            self.assertEqual(before, after)
+            self.assertEqual(first["project"]["unity_version"], "6000.0.20f1")
+            self.assertEqual(first["stats"]["scene_count"], 1)
 
     def test_incomplete_project(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=Path(tmp); (root/"Assets").mkdir()
-            result=inspect_unity_project(str(root))
-            self.assertEqual(result["status"],"Incomplete")
-            self.assertIn("Packages",result["stats"]["missing_directories"])
+            root = Path(tmp)
+            (root / "Assets").mkdir()
+            result = inspect_unity_project(str(root))
+            self.assertEqual(result["status"], "Incomplete")
+            self.assertIn("Packages", result["stats"]["missing_directories"])
 
     def test_guid_conflict_and_missing_reference(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=self.make_project(Path(tmp)/"Game")
-            (root/"Assets"/"Duplicate.prefab").write_text("prefab")
-            (root/"Assets"/"Duplicate.prefab.meta").write_text("guid: "+"b"*32)
-            (root/"Assets"/"Scene.unity").write_text("guid: "+"c"*32)
-            result=inspect_unity_project(str(root))
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Assets" / "Duplicate.prefab").write_text("prefab")
+            (root / "Assets" / "Duplicate.prefab.meta").write_text("guid: " + "b" * 32)
+            (root / "Assets" / "Scene.unity").write_text("guid: " + "c" * 32)
+            result = inspect_unity_project(str(root))
             self.assertFalse(result["valid"])
-            self.assertIn("b"*32,result["integrity"]["guid_conflicts"])
-            self.assertEqual(result["stats"]["missing_reference_count"],1)
+            self.assertIn("b" * 32, result["integrity"]["guid_conflicts"])
+            self.assertEqual(result["stats"]["missing_reference_count"], 1)
 
-    def test_external_symlink_rejected(self):
+    def test_external_file_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
-            base=Path(tmp); root=self.make_project(base/"Game")
-            outside=base/"outside"; outside.write_text("secret")
-            (root/"Assets"/"escape").symlink_to(outside)
-            result=inspect_unity_project(str(root))
-            self.assertFalse(result["valid"]); self.assertIn("Symlink poza",result["errors"][0])
+            base = Path(tmp)
+            root = self.make_project(base / "Game")
+            outside = base / "outside"
+            outside.write_text("secret")
+            (root / "Assets" / "escape").symlink_to(outside)
+            result = inspect_unity_project(str(root))
+            self.assertFalse(result["valid"])
+            self.assertIn("Symlink poza", result["errors"][0])
 
-    def test_dry_run_and_path_validation(self):
+    def test_external_directory_symlink_is_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root=self.make_project(Path(tmp)/"Game")
-            result=plan_unity_changes(str(root),[
-              {"action":"create_asset","path":"Assets/New.asset","content_sha256":"c"*64},
-              {"action":"replace_asset","path":"Assets/Player.cs","content_sha256":"d"*64}])
-            self.assertTrue(result["valid"]); self.assertFalse(result["executed"]); self.assertEqual(len(result["plan"]),2)
-            bad=plan_unity_changes(str(root),[{"action":"remove_asset","path":"../../escape"}])
-            self.assertFalse(bad["valid"]); self.assertFalse(bad["executed"])
+            base = Path(tmp)
+            root = self.make_project(base / "Game")
+            outside = base / "outside"
+            outside.mkdir()
+            (root / "Assets" / "escape").symlink_to(outside, target_is_directory=True)
+            result = inspect_unity_project(str(root))
+            self.assertFalse(result["valid"])
+            self.assertIn("Symlink katalogu poza", result["errors"][0])
+
+    def test_root_symlink_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = self.make_project(base / "Game")
+            link = base / "GameLink"
+            link.symlink_to(root, target_is_directory=True)
+            result = inspect_unity_project(str(link))
+            self.assertFalse(result["valid"])
+            self.assertIn("Korzeń projektu", result["errors"][0])
+
+    def test_dry_run_and_existing_unrecognized_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Assets" / "Notes.txt").write_text("notes")
+            result = plan_unity_changes(str(root), [
+                {"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "c" * 64},
+                {"action": "replace_asset", "path": "Assets/Notes.txt", "content_sha256": "d" * 64},
+            ])
+            self.assertTrue(result["valid"])
+            self.assertFalse(result["executed"])
+            self.assertEqual(len(result["plan"]), 2)
+
+    def test_dry_run_rejects_duplicate_and_noncanonical_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            result = plan_unity_changes(str(root), [
+                {"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "c" * 64},
+                {"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "d" * 64},
+                {"action": "create_asset", "path": "Assets/./Other.asset", "content_sha256": "e" * 64},
+            ])
+            self.assertFalse(result["valid"])
+            self.assertEqual(len(result["plan"]), 1)
+            self.assertEqual(len(result["errors"]), 2)
+
+    def test_dry_run_rejects_symlink_parent(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            root = self.make_project(base / "Game")
+            outside = base / "outside"
+            outside.mkdir()
+            (root / "Assets" / "linked").symlink_to(outside, target_is_directory=True)
+            result = plan_unity_changes(str(root), [
+                {"action": "create_asset", "path": "Assets/linked/New.asset", "content_sha256": "c" * 64}
+            ])
+            self.assertFalse(result["valid"])
+            self.assertFalse(result["executed"])
 
     def test_invalid_inputs(self):
         self.assertFalse(inspect_unity_project("")["valid"])
         self.assertFalse(inspect_unity_project(None)["valid"])
-        self.assertFalse(plan_unity_changes("/not/a/project",[])["valid"])
+        self.assertFalse(plan_unity_changes("/not/a/project", [])["valid"])
 
-if __name__=="__main__": unittest.main()
+    def test_file_limit_is_enforced(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Assets" / "extra.txt").write_text("x")
+            with patch.object(unity_adapter, "MAX_FILES", 2):
+                result = inspect_unity_project(str(root))
+            self.assertFalse(result["valid"])
+            self.assertIn("limit", result["errors"][0])
+
+    def test_hash_read_failure_is_reported_without_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            with patch.object(unity_adapter, "_hash", side_effect=PermissionError("denied")):
+                result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertTrue(any("PermissionError" in warning for warning in result["warnings"]))
+
+    def test_large_asset_is_not_fully_hashed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            asset = root / "Assets" / "Large.png"
+            asset.write_bytes(b"png")
+            with patch.object(unity_adapter, "MAX_ASSET_BYTES", 2):
+                result = inspect_unity_project(str(root))
+            record = next(item for item in result["assets"] if item["path"] == "Assets/Large.png")
+            self.assertEqual(record["validation"], "size_limit_exceeded")
+            self.assertIsNone(record["sha256"])
+
+    def test_invalid_operation_shapes_and_actions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            result = plan_unity_changes(str(root), [
+                {"action": "execute", "path": "Assets/X.asset"},
+                {"action": "create_asset", "path": "../outside", "content_sha256": "f" * 64},
+                {"action": "create_asset", "path": "Assets/X.asset", "content_sha256": "bad"},
+                {"action": "remove_asset", "path": "Assets/Absent.asset"},
+                {"action": "create_asset", "path": "Assets/X.asset", "content_sha256": "a" * 64, "shell": "no"},
+            ])
+            self.assertFalse(result["valid"])
+            self.assertEqual(len(result["errors"]), 5)
+            self.assertFalse(result["executed"])
+
+
+if __name__ == "__main__":
+    unittest.main()
