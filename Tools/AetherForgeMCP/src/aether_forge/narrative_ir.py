@@ -17,6 +17,8 @@ _NODE_KINDS = {"start", "scene", "choice", "action", "condition", "event", "data
 _CYCLE_POLICIES = {"forbidden", "allowed"}
 _PORT_DIRECTIONS = {"input", "output"}
 _PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", "object", "array", "json"}
+_MAX_NARRATIVE_ITEMS = 50_000
+_MAX_NARRATIVE_BYTES = 8 * 1024 * 1024
 
 
 def _require_id(value: Any, field_name: str) -> str:
@@ -25,46 +27,79 @@ def _require_id(value: Any, field_name: str) -> str:
     return value
 
 
-def _freeze_json(value: Any, *, path: str = "$", depth: int = 0, count: list[int] | None = None) -> Any:
+def _freeze_json(
+    value: Any,
+    *,
+    path: str = "$",
+    depth: int = 0,
+    count: list[int] | None = None,
+    byte_count: list[int] | None = None,
+) -> Any:
     if count is None:
         count = [0]
+    if byte_count is None:
+        byte_count = [0]
     count[0] += 1
     if count[0] > 100_000:
         raise ValueError("Narrative IR config exceeds 100,000 JSON values.")
     if depth > 64:
         raise ValueError("Narrative IR config exceeds maximum JSON depth 64.")
+
+    def account(raw_size: int) -> None:
+        byte_count[0] += raw_size
+        if byte_count[0] > _MAX_NARRATIVE_BYTES:
+            raise ValueError(f"Narrative IR config exceeds {_MAX_NARRATIVE_BYTES} UTF-8 bytes.")
+
     if value is None or isinstance(value, bool):
         return value
     if isinstance(value, str):
         normalised = unicodedata.normalize("NFC", value)
-        normalised.encode("utf-8", errors="strict")
+        encoded = normalised.encode("utf-8", errors="strict")
+        account(len(encoded))
         return normalised
     if isinstance(value, int):
+        account(len(str(value)))
         return value
     if isinstance(value, float):
         if not math.isfinite(value):
             raise ValueError(f"Narrative IR config contains a non-finite number at {path}.")
-        return 0.0 if value == 0.0 else value
+        normalised_float = 0.0 if value == 0.0 else value
+        account(len(repr(normalised_float)))
+        return normalised_float
     if isinstance(value, (list, tuple)):
+        if len(value) > _MAX_NARRATIVE_ITEMS:
+            raise ValueError(f"Narrative IR array at {path} exceeds {_MAX_NARRATIVE_ITEMS} items.")
         return tuple(
-            _freeze_json(item, path=f"{path}[{index}]", depth=depth + 1, count=count)
+            _freeze_json(
+                item,
+                path=f"{path}[{index}]",
+                depth=depth + 1,
+                count=count,
+                byte_count=byte_count,
+            )
             for index, item in enumerate(value)
         )
     if isinstance(value, Mapping):
+        if len(value) > _MAX_NARRATIVE_ITEMS:
+            raise ValueError(f"Narrative IR object at {path} exceeds {_MAX_NARRATIVE_ITEMS} fields.")
         frozen: dict[str, Any] = {}
         for key, item in value.items():
             if not isinstance(key, str):
                 raise ValueError(f"Narrative IR config key at {path} must be a string.")
             normalised_key = unicodedata.normalize("NFC", key)
-            normalised_key.encode("utf-8", errors="strict")
+            encoded_key = normalised_key.encode("utf-8", errors="strict")
+            account(len(encoded_key))
             if normalised_key in frozen:
                 raise ValueError(f"Narrative IR config keys collide after Unicode NFC normalization at {path}.")
             frozen[normalised_key] = _freeze_json(
-                item, path=f"{path}.{normalised_key}", depth=depth + 1, count=count
+                item,
+                path=f"{path}.{normalised_key}",
+                depth=depth + 1,
+                count=count,
+                byte_count=byte_count,
             )
         return MappingProxyType(frozen)
     raise ValueError(f"Narrative IR config contains unsupported value {type(value).__name__} at {path}.")
-
 
 def _thaw_json(value: Any) -> Any:
     if isinstance(value, Mapping):
@@ -125,15 +160,15 @@ class NarrativeNodeIR:
         _require_id(self.id, "NarrativeNodeIR.id")
         if not isinstance(self.kind, str) or self.kind not in _NODE_KINDS:
             raise ValueError(f"Unsupported narrative node kind {self.kind!r}.")
-        if not isinstance(self.ports, tuple) or any(not isinstance(port, NarrativePortIR) for port in self.ports):
-            raise ValueError("NarrativeNodeIR.ports must be a tuple of NarrativePortIR values.")
+        if not isinstance(self.ports, tuple) or len(self.ports) > _MAX_NARRATIVE_ITEMS or any(not isinstance(port, NarrativePortIR) for port in self.ports):
+            raise ValueError(f"NarrativeNodeIR.ports must be a tuple of at most {_MAX_NARRATIVE_ITEMS} NarrativePortIR values.")
         port_ids = [port.id for port in self.ports]
         if len(set(port_ids)) != len(port_ids):
             raise ValueError("NarrativeNodeIR port IDs must be unique within a node.")
         if self.component_id is not None:
             _require_id(self.component_id, "NarrativeNodeIR.component_id")
-        if not isinstance(self.asset_ref_ids, tuple):
-            raise ValueError("NarrativeNodeIR.asset_ref_ids must be a tuple.")
+        if not isinstance(self.asset_ref_ids, tuple) or len(self.asset_ref_ids) > _MAX_NARRATIVE_ITEMS:
+            raise ValueError(f"NarrativeNodeIR.asset_ref_ids must be a tuple of at most {_MAX_NARRATIVE_ITEMS} identifiers.")
         for asset_id in self.asset_ref_ids:
             _require_id(asset_id, "NarrativeNodeIR.asset_ref_ids")
         if len(set(self.asset_ref_ids)) != len(self.asset_ref_ids):
@@ -226,10 +261,10 @@ class NarrativeGraphIR:
         _require_id(self.start_node_id, "NarrativeGraphIR.start_node_id")
         if not isinstance(self.cycle_policy, str) or self.cycle_policy not in _CYCLE_POLICIES:
             raise ValueError("NarrativeGraphIR.cycle_policy must be forbidden or allowed.")
-        if not isinstance(self.nodes, tuple) or any(not isinstance(node, NarrativeNodeIR) for node in self.nodes):
-            raise ValueError("NarrativeGraphIR.nodes must be a tuple of NarrativeNodeIR values.")
-        if not isinstance(self.edges, tuple) or any(not isinstance(edge, NarrativeEdgeIR) for edge in self.edges):
-            raise ValueError("NarrativeGraphIR.edges must be a tuple of NarrativeEdgeIR values.")
+        if not isinstance(self.nodes, tuple) or len(self.nodes) > _MAX_NARRATIVE_ITEMS or any(not isinstance(node, NarrativeNodeIR) for node in self.nodes):
+            raise ValueError(f"NarrativeGraphIR.nodes must be a tuple of at most {_MAX_NARRATIVE_ITEMS} NarrativeNodeIR values.")
+        if not isinstance(self.edges, tuple) or len(self.edges) > _MAX_NARRATIVE_ITEMS or any(not isinstance(edge, NarrativeEdgeIR) for edge in self.edges):
+            raise ValueError(f"NarrativeGraphIR.edges must be a tuple of at most {_MAX_NARRATIVE_ITEMS} NarrativeEdgeIR values.")
         if len({node.id for node in self.nodes}) != len(self.nodes):
             raise ValueError("NarrativeGraphIR node IDs must be unique.")
         if len({edge.id for edge in self.edges}) != len(self.edges):
