@@ -189,6 +189,15 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(response["error"]["code"], -32700)
         self.assertIn("duplicate keys", response["error"]["message"])
 
+    def test_stdio_parser_rejects_invalid_unicode_and_keeps_stream_alive(self):
+        input_stream = io.StringIO('{"jsonrpc":"2.0","id":11,"method":"\ud800"}\n' + '{"jsonrpc":"2.0","id":12,"method":"ping"}\n')
+        output_stream = io.StringIO()
+        serve(input_stream, output_stream)
+        responses = [json.loads(line) for line in output_stream.getvalue().splitlines()]
+        self.assertEqual(len(responses), 2)
+        self.assertEqual(responses[0]["error"]["code"], -32700)
+        self.assertEqual(responses[1]["result"], {})
+
     def test_stdio_parser_rejects_non_finite_json_numbers(self):
         input_stream = io.StringIO('{"jsonrpc":"2.0","id":10,"method":"ping","params":{"value":1e999}}\n')
         output_stream = io.StringIO()
