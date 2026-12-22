@@ -712,6 +712,19 @@ class GraphValidationTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
 
+    def test_any_output_port_can_feed_concrete_non_flow_input(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"][0]["ports"][0]["data_type"] = "any"
+        document["graphs"][0]["nodes"][1]["ports"][0]["data_type"] = "string"
+        result = validate_document(document)
+        self.assertTrue(result["valid"], result["errors"])
+
+    def test_flow_output_cannot_feed_any_data_input(self):
+        document = valid_document()
+        document["graphs"][0]["nodes"][1]["ports"][0]["data_type"] = "any"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "type_mismatch" for error in result["errors"]))
+
     def test_integer_output_can_feed_number_input(self):
         document = valid_document()
         document["graphs"][0]["nodes"][0]["ports"][0]["data_type"] = "integer"
