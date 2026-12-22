@@ -388,6 +388,28 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "dependency_cycle" for error in result["errors"]))
 
+    def test_malformed_world_scene_membership_does_not_raise(self):
+        for malformed in (None, 42, "not-an-array", {"scene-main": True}):
+            document = valid_document()
+            document["worlds"][0]["scene_ids"] = malformed
+            result = validate_document(document)
+            self.assertFalse(result["valid"])
+
+    def test_malformed_scene_membership_lists_do_not_raise(self):
+        for field in ("entity_ids", "graph_ids"):
+            for malformed in (None, 42, "not-an-array", {"id": "value"}):
+                document = valid_document()
+                document["scenes"][0][field] = malformed
+                result = validate_document(document)
+                self.assertFalse(result["valid"])
+
+    def test_malformed_entity_component_membership_does_not_raise(self):
+        for malformed in (None, 42, "not-an-array", {"id": "value"}):
+            document = valid_document()
+            document["entities"][0]["component_ids"] = malformed
+            result = validate_document(document)
+            self.assertFalse(result["valid"])
+
     def test_unhashable_malformed_references_return_errors_not_exceptions(self):
         document = valid_document()
         document["scenes"][0]["world_id"] = ["bad"]
