@@ -33,6 +33,18 @@ class UnityAdapterTests(unittest.TestCase):
             self.assertEqual(first["project"]["unity_version"], "6000.0.20f1")
             self.assertEqual(first["stats"]["scene_count"], 1)
 
+    def test_empty_but_well_formed_project(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "EmptyGame"
+            for name in ("Assets", "Packages", "ProjectSettings"):
+                (root / name).mkdir(parents=True, exist_ok=True)
+            result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertEqual(result["status"], "Success")
+            self.assertEqual(result["assets"], [])
+            self.assertEqual(result["stats"]["asset_count"], 0)
+            self.assertEqual(result["stats"]["scene_count"], 0)
+
     def test_incomplete_project(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
