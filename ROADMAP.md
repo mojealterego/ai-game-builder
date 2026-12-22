@@ -219,6 +219,7 @@ Kryteria zaliczenia:
 
 - [x] Read-only inwentaryzacja projektu, wersji Unity, katalogu assetów, GUID, referencji i zależności pakietów.
 - [x] Bezpieczny dry-run zmian ograniczony do kanonicznych ścieżek POSIX w `Assets/`; bez wykonywania operacji.
+- [x] Deterministyczny raport dry-run z wersją schematu, listą operacji i `plan_sha256` do weryfikacji integralności.
 - [x] Ochrona przed symlink escape, path traversal, powtarzanymi operacjami i nadmiernym rozmiarem wejścia.
 - [x] Budżet skanowania 30 s, limit 50 000 plików, limit tekstu 2 MiB i limit hashowania assetu 512 MiB.
 - [x] Rozszerzone testy adaptera: Unicode, długie ścieżki, timeout, przerwany odczyt, brak uprawnień, uszkodzony manifest pakietów i zależności tranzytywne.
