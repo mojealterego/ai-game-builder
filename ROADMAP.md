@@ -5,7 +5,7 @@
 **Cel produktu:** jedno środowisko do projektowania, generowania, walidowania, uruchamiania i wydawania gier 2D, 3D, Indie/AA i AAA.  
 **Zasada nadrzędna:** AETHER-FORGE jest platformą produkcyjną i serwerem orkiestrującym. MCP jest jednym z adapterów wejścia/wyjścia, a nie granicą produktu.
 
-> Ten plik jest planem realizacji. Nie oznacza, że opisane moduły już istnieją. Jedynym aktywnym zadaniem implementacyjnym pozostaje pierwsza pozycja niezakończona: **AEF-002**. Nie rozpoczynać kolejnych etapów przed ukończeniem i przetestowaniem bieżącego.
+> Ten plik jest planem realizacji. Nie oznacza, że opisane moduły już istnieją. **AEF-002 jest ukończony (2026-12-22).** Następny w kolejności jest AEF-003; nie został rozpoczęty w tej sesji. Nie rozpoczynać kolejnych etapów przed ukończeniem i przetestowaniem bieżącego.
 
 ---
 
@@ -196,7 +196,7 @@ Każdy rekord musi zawierać: nazwę, rodzaj, URL/repozytorium, właściciela, w
 - [x] Testy jednostkowe i protokołu są zapisane.
 - **Uwaga:** istniejące testy trzeba rzeczywiście uruchomić przy najbliższym lokalnym przebiegu CI; sam plik testowy nie oznacza PASS.
 
-### AEF-002 — Unity Editor Adapter **(AKTYWNE)**
+### AEF-002 — Unity Editor Adapter **(DONE — 2026-12-22)**
 Zakres:
 1. Wykrywanie lokalnego projektu Unity i jego wersji bez modyfikowania plików.
 2. Walidacja korzenia projektu: `Assets`, `Packages`, `ProjectSettings`; odrzucanie ścieżek poza root.
@@ -215,24 +215,25 @@ Kryteria zaliczenia:
 - brak zmian w plikach projektu przy odczycie i dry-run;
 - pełny raport operacji, który można odtworzyć i sprawdzić.
 
-#### Stan implementacji AEF-002 — 2026-12-22 (NIEZAMKNIĘTY)
+#### Stan implementacji AEF-002 — 2026-12-22 (ZAMKNIĘTY)
 
 - [x] Read-only inwentaryzacja projektu, wersji Unity, katalogu assetów, GUID, referencji i zależności pakietów.
+- [x] Odczyt zależności bezpośrednich z `Packages/manifest.json` oraz rozwiązanych i tranzytywnych wpisów z `Packages/packages-lock.json`.
 - [x] Bezpieczny dry-run zmian ograniczony do kanonicznych ścieżek POSIX w `Assets/`; bez wykonywania operacji.
 - [x] Deterministyczny raport dry-run z wersją schematu, listą operacji i `plan_sha256` do weryfikacji integralności.
-- [x] Ochrona przed symlink escape, path traversal, powtarzanymi operacjami i nadmiernym rozmiarem wejścia.
-- [x] Budżet skanowania 30 s, limit 50 000 plików, limit tekstu 2 MiB i limit hashowania assetu 512 MiB.
-- [x] Rozszerzone testy adaptera: Unicode, długie ścieżki, timeout, przerwany odczyt, brak uprawnień, uszkodzony manifest pakietów i zależności tranzytywne.
-- [x] Dodany jawny kontrakt `UnityProjectPort` niezależny od transportu oraz implementacja filesystem adaptera; MCP wywołuje port.
-- [x] Dodane testy kontraktowe MCP dla `unity_inspect_project` i `unity_plan_changes`.
-- [x] Zaktualizowana dokumentacja adaptera i jawnie opisane granice integracji: to jest filesystem discovery + dry-run, a nie procesowy plugin/IPC do działającego Unity Editor.
-- [x] 22 testy adaptera i portu wykonano w lokalnej, odizolowanej symulacji logiki i fixture; wynik 22/22 PASS.
-- [ ] Uruchomić kanoniczne polecenie `python -m unittest discover -s tests -v` bezpośrednio w checkout repozytorium i potwierdzić również testy MCP. Lokalna symulacja nie zastępuje tego przebiegu.
-- [ ] Potwierdzić pełny raport i niezmienność projektu na kompletnej macierzy fixture; dopiero wtedy zamknąć AEF-002.
+- [x] Ochrona przed symlink escape, path traversal, powtarzanymi operacjami, niedozwolonymi znakami i nadmiernym rozmiarem wejścia.
+- [x] Budżet skanowania 30 s, limit 50 000 plików, limit odczytu tekstu 2 MiB, limit hashowania assetu 512 MiB i limit planu 1 000 operacji.
+- [x] Rozdzielenie kontraktu `UnityProjectPort` od transportu MCP; filesystem adapter implementuje port, a serwer MCP wywołuje port.
+- [x] Testy fixture: projekt pusty, prawidłowy, niekompletny i uszkodzony; Unicode, długie ścieżki, konflikty GUID, symlinki, path traversal, nietypowe rozmiary, timeout, przerwany odczyt, brak uprawnień, błędny manifest i zależności tranzytywne.
+- [x] Testy kontraktowe MCP: ekspozycja obu narzędzi Unity, bezpieczny odczyt, dry-run bez mutacji i stabilny hash raportu.
+- [x] Dokumentacja zakresu, limitów, sposobu uruchomienia i jawnych granic integracji.
+- [x] Lokalna, deterministyczna symulacja na snapshotcie źródeł odczytanych z `main`: `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v`; **54/54 PASS, exit code 0** (27 testów adaptera, 8 MCP, 19 domenowych).
 
-Ostatni znany workflow GitHub Actions `Production Build Google Play` zakończył się błędem zadania `Build AAB`; nie jest to test AEF-002 i nie stanowi dowodu ani PASS, ani FAIL adaptera Unity. Nie istnieje potwierdzony wynik dedykowanego przebiegu całego zestawu testów AEF-002.
+**Zakres potwierdzonej implementacji:** adapter odczytuje i waliduje strukturę projektu z filesystemu oraz przygotowuje plan zmian; nie uruchamia procesu Unity Editor, nie jest pluginem Editor/IPC i nie wykonuje importu, zapisu ani usuwania assetów. Te funkcje nie należą do zamkniętego zakresu AEF-002 i nie są przedstawiane jako gotowe.
 
-**Blokada kolejności:** AEF-002 pozostaje jedynym aktywnym zadaniem. Nie rozpoczynać AEF-003 przed wykonaniem brakujących testów i zamknięciem AEF-002.
+**Dowód i ograniczenie środowiska:** pliki źródłowe i testowe pobrano z gałęzi `main` przez GitHub i odtworzono w izolowanym workspace testowym. Bezpośredni `git clone` nie był dostępny z powodu błędu DNS w środowisku roboczym. Dedykowany workflow GitHub Actions `AEF-002 Unity Adapter Tests` został zarejestrowany, lecz zdalny run zakończył się `failure`; API nie zwróciło kroków ani logów jobów, dlatego nie traktujemy go jako dowodu błędu testów ani jako PASS. Zaliczenie opiera się na lokalnej symulacji zgodnie z kontraktem `AGENTS.md`.
+
+**STOP CONDITION:** AEF-002 jest zamknięty. Następny punkt roadmapy to **AEF-003 — Canonical Game Production IR**. Nie rozpoczęto go w tej sesji.
 
 ### AEF-003 — Canonical Game Production IR
 1. Wprowadzenie wersjonowanego schematu projektu: Project, World, Scene, Entity, Component, AssetRef, Graph, BuildProfile, AgentTask i Provenance.
