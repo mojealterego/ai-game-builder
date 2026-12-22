@@ -1081,6 +1081,15 @@ class MigrationAndInteropTests(unittest.TestCase):
             import_aef001_validation_payloads(full_document, payloads)
         self.assertTrue(any(error["code"] == "invalid_identifier" for error in raised.exception.errors))
 
+    def test_aef001_narrative_import_cannot_overwrite_non_narrative_graph(self):
+        base = valid_document()
+        payloads = export_aef001_validation_payloads(base)
+        base["graphs"][0]["kind"] = "state"
+        base["graphs"][0]["cycle_policy"] = "allowed"
+        with self.assertRaises(IRValidationError) as raised:
+            import_aef001_validation_payloads(base, payloads)
+        self.assertTrue(any(error["code"] == "graph_kind_mismatch" for error in raised.exception.errors))
+
     def test_aef001_import_cannot_create_graph_without_explicit_scene_owner(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
