@@ -496,6 +496,12 @@
         },
         "metadata": {
           "type": "object"
+        },
+        "cycle_policy": {
+          "enum": [
+            "forbidden",
+            "allowed"
+          ]
         }
       },
       "required": [
