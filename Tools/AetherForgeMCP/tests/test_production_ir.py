@@ -527,9 +527,9 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_aef001_compatibility_returns_section_errors(self):
         document = valid_document()
         document["worlds"][0]["sector_budget"]["texture_usage_mb"] = 1000
-        with self.assertRaises(IRValidationError):
-            export_aef001_validation_payloads(document)
-        document["worlds"][0]["sector_budget"]["texture_usage_mb"] = 256
+        budget_result = validate_aef001_compatibility(document)
+        self.assertFalse(budget_result["valid"])
+        document = valid_document()
         document["graphs"][0]["nodes"].append({
             "id": "unreachable", "kind": "scene",
             "ports": [
