@@ -1031,6 +1031,8 @@ class MigrationAndInteropTests(unittest.TestCase):
         self.assertEqual(len(payloads["android_profiles"]), 1)
         self.assertEqual(len(payloads["asset_preflights"]), 1)
         self.assertEqual(len(payloads["provenance_entries"]), 1)
+        self.assertEqual(payloads["narrative_graphs"][0]["graph_id"], "graph-story")
+        self.assertEqual(payloads["narrative_graphs"][0]["scene_id"], "scene-main")
         result = validate_aef001_compatibility(document)
         self.assertTrue(result["valid"], result["errors"])
 
