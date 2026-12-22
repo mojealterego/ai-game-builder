@@ -249,6 +249,25 @@ class NarrativeIRModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             NarrativeGraphIR.from_record(record)
 
+    def test_narrative_graph_enforces_aggregate_canonical_byte_budget(self):
+        large_value = "x" * (MAX_DOCUMENT_BYTES // 2 + 1024)
+        nodes = (
+            NarrativeNodeIR("node-start", "start", (
+                NarrativePortIR("out", "output", "flow"),
+            ), config={"payload": large_value}),
+            NarrativeNodeIR("node-ending", "ending", (
+                NarrativePortIR("in", "input", "flow"),
+            ), config={"payload": large_value}),
+        )
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR(
+                id="graph-large",
+                scene_id="scene-main",
+                start_node_id="node-start",
+                nodes=nodes,
+                edges=(),
+            )
+
     def test_narrative_ir_node_rejects_collection_limit_overflow(self):
         with self.assertRaises(ValueError):
             NarrativeNodeIR(
