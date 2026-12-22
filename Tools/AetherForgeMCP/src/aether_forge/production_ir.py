@@ -822,6 +822,9 @@ def validate_document(document: Any) -> dict[str, Any]:
                 _check_reciprocal(record_id, scene_ids, scenes, "world_id", f"{path}.scene_ids", errors)
                 if "settings" in record and not isinstance(record["settings"], dict):
                     _issue(errors, f"{path}.settings", "settings must be an object.", "type_error")
+                sector_budget = record.get("sector_budget")
+                if isinstance(sector_budget, dict) and "sector_id" in sector_budget and sector_budget["sector_id"] != record_id:
+                    _issue(errors, f"{path}.sector_budget.sector_id", "Sector budget ID must match its owning World ID.", "relationship_mismatch")
             elif name == "scenes":
                 _check_object(record, path, {"id", "world_id", "name", "entity_ids", "graph_ids"}, {"id", "world_id", "name", "entity_ids", "graph_ids", "metadata"}, errors)
                 _check_reference(record.get("world_id"), worlds, f"{path}.world_id", errors)
@@ -899,6 +902,12 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
                 if "preflight" in record and not isinstance(record["preflight"], dict):
                     _issue(errors, f"{path}.preflight", "preflight must be an object.", "type_error")
+                preflight = record.get("preflight")
+                if isinstance(preflight, dict):
+                    if "asset_id" in preflight and preflight["asset_id"] != record_id:
+                        _issue(errors, f"{path}.preflight.asset_id", "Preflight asset_id must match its owning AssetRef ID.", "relationship_mismatch")
+                    if "license" in preflight and preflight["license"] != record.get("license"):
+                        _issue(errors, f"{path}.preflight.license", "Preflight license must match the owning AssetRef license.", "provenance_license_mismatch")
             elif name == "graphs":
                 _validate_graph(record, path, components, assets, errors)
             elif name == "build_profiles":
@@ -912,6 +921,9 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _issue(errors, f"{path}.settings", "settings must be an object.", "type_error")
                 if "android_performance" in record and not isinstance(record["android_performance"], dict):
                     _issue(errors, f"{path}.android_performance", "android_performance must be an object.", "type_error")
+                android_performance = record.get("android_performance")
+                if isinstance(android_performance, dict) and "profile_id" in android_performance and android_performance["profile_id"] != record_id:
+                    _issue(errors, f"{path}.android_performance.profile_id", "Android performance profile_id must match its owning BuildProfile ID.", "relationship_mismatch")
             elif name == "agent_tasks":
                 _check_object(record, path, {"id", "project_id", "task_type", "status", "input", "depends_on"}, {"id", "project_id", "task_type", "status", "input", "output", "depends_on", "idempotency_key"}, errors)
                 if record.get("project_id") != project_id:
