@@ -343,6 +343,23 @@ def migrate_document(document: Any) -> dict[str, Any]:
             edge.setdefault("source_port_id", "out")
             edge.setdefault("target_port_id", "in")
         graph.setdefault("edges", [])
+    for task in migrated.get("agent_tasks", []):
+        if isinstance(task, dict) and "idempotency_key" not in task:
+            identity_payload = {
+                "id": task.get("id"),
+                "project_id": task.get("project_id"),
+                "task_type": task.get("task_type"),
+                "input": task.get("input", {}),
+                "depends_on": task.get("depends_on", []),
+            }
+            identity_json = json.dumps(
+                _normalise_json(identity_payload),
+                ensure_ascii=False,
+                allow_nan=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            task["idempotency_key"] = "migrated:" + hashlib.sha256(identity_json.encode("utf-8")).hexdigest()
     migrated["schema_version"] = CURRENT_SCHEMA_VERSION
     return migrated
 
@@ -969,7 +986,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                 if isinstance(android_performance, dict) and "profile_id" in android_performance and android_performance["profile_id"] != record_id:
                     _issue(errors, f"{path}.android_performance.profile_id", "Android performance profile_id must match its owning BuildProfile ID.", "relationship_mismatch")
             elif name == "agent_tasks":
-                _check_object(record, path, {"id", "project_id", "task_type", "status", "input", "depends_on"}, {"id", "project_id", "task_type", "status", "input", "output", "depends_on", "idempotency_key"}, errors)
+                _check_object(record, path, {"id", "project_id", "task_type", "status", "input", "depends_on", "idempotency_key"}, {"id", "project_id", "task_type", "status", "input", "output", "depends_on", "idempotency_key"}, errors)
                 if record.get("project_id") != project_id:
                     _issue(errors, f"{path}.project_id", "Project reference must resolve to the root project.", "unresolved_reference")
                 _check_text(record.get("task_type"), f"{path}.task_type", errors, max_length=128)
@@ -981,8 +998,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _issue(errors, f"{path}.output", "output must be an object.", "type_error")
                 if record.get("status") == "succeeded" and not isinstance(record.get("output"), dict):
                     _issue(errors, f"{path}.output", "A succeeded task must contain an output object.", "missing_field")
-                if "idempotency_key" in record:
-                    _check_text(record["idempotency_key"], f"{path}.idempotency_key", errors, max_length=256)
+                _check_text(record.get("idempotency_key"), f"{path}.idempotency_key", errors, max_length=256)
             elif name == "provenance":
                 _check_object(record, path, {"id", "asset_ref_id", "source", "license", "author", "content_sha256"}, {"id", "asset_ref_id", "source", "license", "author", "content_sha256", "tool", "prompt", "human_modifications"}, errors)
                 _check_reference(record.get("asset_ref_id"), assets, f"{path}.asset_ref_id", errors)
