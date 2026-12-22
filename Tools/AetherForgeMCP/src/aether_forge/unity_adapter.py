@@ -5,12 +5,14 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path, PurePosixPath
 from typing import Any, Iterator
 
 MAX_FILES = 50_000
 MAX_TEXT_BYTES = 2 * 1024 * 1024
 MAX_ASSET_BYTES = 512 * 1024 * 1024
+MAX_SCAN_SECONDS = 30.0
 ASSET_TYPES = {
     ".unity": "scene", ".prefab": "prefab", ".cs": "script", ".mat": "material",
     ".png": "texture", ".jpg": "texture", ".jpeg": "texture", ".tga": "texture",
@@ -39,9 +41,15 @@ def _raise_walk_error(error: OSError) -> None:
     raise error
 
 
-def _walk(root: Path) -> Iterator[Path]:
+def _check_deadline(deadline: float) -> None:
+    if time.monotonic() > deadline:
+        raise TimeoutError("Przekroczono limit czasu inwentaryzacji projektu Unity.")
+
+
+def _walk(root: Path, deadline: float) -> Iterator[Path]:
     count = 0
     for current, dirs, names in os.walk(root, topdown=True, followlinks=False, onerror=_raise_walk_error):
+        _check_deadline(deadline)
         base = Path(current)
         safe_dirs: list[str] = []
         for name in sorted(dirs):
@@ -54,6 +62,7 @@ def _walk(root: Path) -> Iterator[Path]:
             safe_dirs.append(name)
         dirs[:] = safe_dirs
         for name in sorted(names):
+            _check_deadline(deadline)
             path = base / name
             if path.is_symlink():
                 resolved = path.resolve(strict=False)
@@ -67,10 +76,11 @@ def _walk(root: Path) -> Iterator[Path]:
                 yield path
 
 
-def _hash(path: Path) -> str:
+def _hash(path: Path, deadline: float) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         while True:
+            _check_deadline(deadline)
             chunk = stream.read(1024 * 1024)
             if not chunk:
                 break
@@ -112,7 +122,8 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
     """Inventory a Unity project without modifying it or executing its contents."""
     try:
         root = _project_root(root_value)
-        files = list(_walk(root))
+        deadline = time.monotonic() + MAX_SCAN_SECONDS
+        files = list(_walk(root, deadline))
     except FileNotFoundError as exc:
         message = str(exc)
         if message.startswith("Brak wymaganych katalogów:"):
@@ -219,7 +230,7 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
                     digest = None
                     validation = "size_limit_exceeded"
                 else:
-                    digest = _hash(path)
+                    digest = _hash(path, deadline)
                     validation = "valid"
                 assets.append({
                     "path": relative, "uri": "unity://asset/" + relative, "type": kind,
@@ -297,7 +308,8 @@ def plan_unity_changes(root_value: Any, operations: Any) -> dict[str, Any]:
         }
     try:
         root = _project_root(root_value)
-        files = list(_walk(root))
+        deadline = time.monotonic() + MAX_SCAN_SECONDS
+        files = list(_walk(root, deadline))
     except (OSError, RuntimeError, ValueError) as exc:
         return {
             "valid": False, "status": "Error",
