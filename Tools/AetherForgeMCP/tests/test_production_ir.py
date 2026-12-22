@@ -906,7 +906,7 @@ class CanonicalSerializationTests(unittest.TestCase):
 
     def test_strict_json_parser_rejects_invalid_unicode_and_nfc_key_collisions(self):
         with self.assertRaises(ValueError):
-            parse_document_json('{"value":"\ud800"}')
+            parse_document_json('{"value":"\\ud800"}')
         with self.assertRaises(ValueError):
             parse_document_json('{"Café":1,"Cafe\u0301":2}')
 
