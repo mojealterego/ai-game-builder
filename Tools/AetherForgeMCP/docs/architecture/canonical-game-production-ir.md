@@ -62,7 +62,7 @@ restored = deserialize_document(canonical_text)
 assert canonical_sha256(restored) == digest
 ```
 
-Limits in this release are 8 MiB per canonical document, 64 levels of JSON nesting, 200,000 JSON values and 50,000 records/items per collection. Typed Narrative IR configuration has its own 8 MiB, depth-64 and 100,000-value limits and is deeply immutable after construction.
+Limits in this release are 8 MiB per canonical document, 64 levels of JSON nesting, 200,000 JSON values and 50,000 records/items per collection. Typed Narrative IR configuration has its own 8 MiB, depth-64 and 100,000-value limits; the complete serialized NarrativeGraphIR is also capped at 8 MiB. Config and metadata are deeply immutable after construction.
 
 ## AEF-001 interoperability
 
