@@ -974,6 +974,14 @@ class MigrationAndInteropTests(unittest.TestCase):
         self.assertEqual(imported["scenes"][0]["graph_ids"], ["graph-story"])
         self.assertTrue(validate_document(imported)["valid"])
 
+    def test_aef001_import_rejects_unhashable_graph_id_without_raising_type_error(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = ["malformed"]
+        with self.assertRaises(IRValidationError) as raised:
+            import_aef001_validation_payloads(full_document, payloads)
+        self.assertTrue(any(error["code"] == "invalid_identifier" for error in raised.exception.errors))
+
     def test_aef001_import_cannot_create_graph_without_explicit_scene_owner(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
