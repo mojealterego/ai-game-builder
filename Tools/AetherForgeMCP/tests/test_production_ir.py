@@ -941,7 +941,6 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_aef001_payloads_import_round_trip_into_explicit_ir_skeleton(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
-        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
 
         base = copy.deepcopy(full_document)
         base["worlds"][0].pop("sector_budget")
@@ -964,8 +963,6 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_aef001_import_can_create_graph_with_explicit_existing_scene_owner(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
-        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
-        payloads["narrative_graphs"][0]["scene_id"] = "scene-main"
 
         base = copy.deepcopy(full_document)
         base["graphs"] = []
@@ -980,7 +977,7 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_aef001_import_cannot_create_graph_without_explicit_scene_owner(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
-        payloads["narrative_graphs"][0]["graph_id"] = "new-graph"
+        payloads["narrative_graphs"][0]["scene_id"] = None
         base = copy.deepcopy(full_document)
         base["graphs"] = []
         base["scenes"][0]["graph_ids"] = []
@@ -1002,7 +999,6 @@ class MigrationAndInteropTests(unittest.TestCase):
             import_aef001_validation_payloads(full_document, payloads)
 
         payloads = export_aef001_validation_payloads(full_document)
-        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
         payloads["world_sectors"][0]["sector_id"] = "missing-world"
         with self.assertRaises(IRValidationError):
             import_aef001_validation_payloads(full_document, payloads)
@@ -1017,7 +1013,6 @@ class MigrationAndInteropTests(unittest.TestCase):
     def test_aef001_import_provenance_ids_are_content_deterministic(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
-        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
         base = copy.deepcopy(full_document)
         base["worlds"][0].pop("sector_budget")
         base["build_profiles"][0].pop("android_performance")
