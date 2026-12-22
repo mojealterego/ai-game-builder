@@ -18,7 +18,7 @@ ASSET_TYPES = {
     ".gltf": "model", ".glb": "model", ".wav": "audio", ".mp3": "audio",
     ".ogg": "audio",
 }
-GUID_LINE = re.compile(r"(?m)^guid:\\s*([0-9a-fA-F]{32})\\s*$")
+GUID_LINE = re.compile(r"(?m)^guid:\s*([0-9a-fA-F]{32})\s*$")
 GUID_REF = re.compile(r"(?<![0-9a-fA-F])([0-9a-fA-F]{32})(?![0-9a-fA-F])")
 
 
@@ -133,7 +133,7 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
                 warnings.append("ProjectVersion.txt przekracza limit odczytu tekstu.")
             else:
                 match = re.search(
-                    r"(?m)^m_EditorVersion:\\s*(\\S+)\\s*$",
+                    r"(?m)^m_EditorVersion:\s*(\S+)\s*$",
                     version_file.read_text(encoding="utf-8"),
                 )
                 version = match.group(1) if match else None
