@@ -61,7 +61,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "ir_import_aef001_payloads",
         "title": "Import AEF-001 fixtures into Canonical IR",
-        "description": "Merges AEF-001 narrative, sector, Android, asset-preflight and provenance payloads into an existing IR skeleton with explicit World/Scene/Graph/Profile/AssetRef IDs. Read-only and deterministic; unresolved ownership never creates placeholder records.",
+        "description": "Merges AEF-001 narrative, sector, Android, asset-preflight and provenance payloads into an existing IR skeleton with explicit World/Scene/BuildProfile/AssetRef IDs. A Graph is updated by graph_id or created only with an explicit graph_id and scene_id resolving to an existing Scene. Read-only and deterministic; unresolved ownership never creates placeholder records.",
         "inputSchema": {"type": "object", "required": ["base_document", "payloads"], "properties": {
             "base_document": {"type": "object"},
             "payloads": {"type": "object"},
