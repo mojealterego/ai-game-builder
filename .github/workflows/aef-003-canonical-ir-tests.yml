@@ -1,0 +1,74 @@
+name: AEF-003 Canonical Production IR Tests
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Tools/AetherForgeMCP/**"
+      - ".github/workflows/aef-003-canonical-ir-tests.yml"
+  pull_request:
+    paths:
+      - "Tools/AetherForgeMCP/**"
+      - ".github/workflows/aef-003-canonical-ir-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aef-003-canonical-ir-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  canonical-ir-tests:
+    name: Python ${{ matrix.python-version }} — AEF-003
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: Tools/AetherForgeMCP
+    env:
+      PYTHONHASHSEED: "0"
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: src
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Compile source and tests
+        run: python -m compileall -q src tests
+      - name: Run complete test suite and capture diagnostic report
+        id: test_suite
+        shell: bash
+        run: |
+          set +e
+          python -m unittest discover -s tests -v > aef-003-test-report.txt 2>&1
+          result=$?
+          cat aef-003-test-report.txt
+          printf '\nAEF003_EXIT_CODE=%s\n' "$result" >> aef-003-test-report.txt
+          {
+            echo "## AEF-003 Python ${{ matrix.python-version }}"
+            echo
+            echo "Test command: python -m unittest discover -s tests -v"
+            echo "Exit code: $result"
+            echo
+            echo '---'
+            tail -n 100 aef-003-test-report.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
+          exit "$result"
+      - name: Upload full test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aef-003-test-report-python-${{ matrix.python-version }}
+          path: Tools/AetherForgeMCP/aef-003-test-report.txt
+          if-no-files-found: warn
+          retention-days: 7
