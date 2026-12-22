@@ -193,6 +193,48 @@ class UnityAdapterTests(unittest.TestCase):
             self.assertEqual(record["validation"], "size_limit_exceeded")
             self.assertIsNone(record["sha256"])
 
+    def test_unicode_paths_are_preserved(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            folder = root / "Assets" / "Świat"
+            folder.mkdir()
+            asset = folder / "Postać.prefab"
+            asset.write_text("prefab")
+            asset.with_name(asset.name + ".meta").write_text("guid: " + "c" * 32)
+            result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertIn("Assets/Świat/Postać.prefab", [item["path"] for item in result["assets"]])
+
+    def test_long_paths_are_supported_within_platform_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            nested = root / "Assets"
+            for index in range(3):
+                nested = nested / (f"segment{index}_" + "x" * 82)
+            nested.mkdir(parents=True)
+            asset = nested / "LongPath.prefab"
+            asset.write_text("prefab")
+            asset.with_name(asset.name + ".meta").write_text("guid: " + "d" * 32)
+            result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertIn(asset.relative_to(root).as_posix(), [item["path"] for item in result["assets"]])
+
+    def test_scan_timeout_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            with patch("aether_forge.unity_adapter.time.monotonic", side_effect=[0.0, 31.0]):
+                result = inspect_unity_project(str(root))
+            self.assertFalse(result["valid"])
+            self.assertIn("limit czasu", result["errors"][0])
+
+    def test_interrupted_hash_read_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            with patch.object(unity_adapter, "_hash", side_effect=InterruptedError("interrupted")):
+                result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertTrue(any("InterruptedError" in warning for warning in result["warnings"]))
+
     def test_invalid_operation_shapes_and_actions(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = self.make_project(Path(tmp) / "Game")
