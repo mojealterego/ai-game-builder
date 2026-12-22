@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://aether-forge.dev/schemas/game-production-ir/1.0.0",
+  "$id": "urn:aether-forge:schema:game-production-ir:1.0.0",
   "title": "AETHER-FORGE Canonical Game Production IR",
   "description": "Engine-neutral, deterministic, versioned project representation. Narrative graph records are data, not executable engine code.",
   "type": "object",
@@ -252,7 +252,8 @@
       },
       "required": [
         "name",
-        "type"
+        "type",
+        "value"
       ],
       "additionalProperties": false
     },
