@@ -909,11 +909,13 @@ def validate_document(document: Any) -> dict[str, Any]:
                         scheme = parsed_uri.scheme.lower()
                         authority = parsed_uri.netloc
                         hostname = parsed_uri.hostname
+                        port = parsed_uri.port
                         has_credentials = parsed_uri.username is not None or parsed_uri.password is not None
                     except ValueError:
                         scheme = ""
                         authority = ""
                         hostname = None
+                        port = None
                         has_credentials = True
                     uri_has_controls = any(ord(character) <= 32 or ord(character) == 127 for character in uri)
                     if (
