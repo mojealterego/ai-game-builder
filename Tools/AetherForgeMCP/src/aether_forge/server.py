@@ -8,7 +8,8 @@ import sys
 from typing import Any, TextIO
 
 from . import __version__
-from .unity_adapter import inspect_unity_project, plan_unity_changes
+from .ports import UnityProjectPort
+from .unity_adapter import FilesystemUnityProjectAdapter
 from .domain import (
     build_provenance_entry,
     preflight_asset,
@@ -19,6 +20,12 @@ from .domain import (
 
 PROTOCOL_VERSION = "2025-11-25"
 MAX_MESSAGE_BYTES = 1_048_576
+
+_UNITY_FILESYSTEM_ADAPTER = FilesystemUnityProjectAdapter()
+UNITY_PROJECT_PORT = UnityProjectPort(
+    inspect_project=_UNITY_FILESYSTEM_ADAPTER.inspect_project,
+    plan_changes=_UNITY_FILESYSTEM_ADAPTER.plan_changes,
+)
 
 TOOLS: list[dict[str, Any]] = [
     {
@@ -89,8 +96,8 @@ TOOLS: list[dict[str, Any]] = [
 ]
 
 _TOOL_FUNCTIONS = {
-    "unity_inspect_project": lambda args: inspect_unity_project(args["root"]),
-    "unity_plan_changes": lambda args: plan_unity_changes(args["root"], args["operations"]),
+    "unity_inspect_project": lambda args: UNITY_PROJECT_PORT.inspect_project(args["root"]),
+    "unity_plan_changes": lambda args: UNITY_PROJECT_PORT.plan_changes(args["root"], args["operations"]),
     "narrative_validate_graph": validate_narrative_graph,
     "world_validate_sector": validate_world_sector,
     "android_validate_profile": validate_android_profile,
