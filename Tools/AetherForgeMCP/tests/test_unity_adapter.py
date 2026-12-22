@@ -4,7 +4,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from aether_forge import unity_adapter
-from aether_forge.unity_adapter import inspect_unity_project, plan_unity_changes
+from aether_forge.ports import UnityProjectPort
+from aether_forge.unity_adapter import FilesystemUnityProjectAdapter, inspect_unity_project, plan_unity_changes
 
 
 class UnityAdapterTests(unittest.TestCase):
@@ -192,6 +193,22 @@ class UnityAdapterTests(unittest.TestCase):
             record = next(item for item in result["assets"] if item["path"] == "Assets/Large.png")
             self.assertEqual(record["validation"], "size_limit_exceeded")
             self.assertIsNone(record["sha256"])
+
+    def test_filesystem_adapter_implements_transport_independent_port(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            adapter = FilesystemUnityProjectAdapter()
+            port = UnityProjectPort(
+                inspect_project=adapter.inspect_project,
+                plan_changes=adapter.plan_changes,
+            )
+            inventory = port.inspect_project(str(root))
+            plan = port.plan_changes(str(root), [
+                {"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "e" * 64}
+            ])
+            self.assertTrue(inventory["valid"])
+            self.assertTrue(plan["valid"])
+            self.assertFalse(plan["executed"])
 
     def test_unicode_paths_are_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:
