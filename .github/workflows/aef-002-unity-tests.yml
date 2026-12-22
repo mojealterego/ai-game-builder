@@ -34,6 +34,7 @@ jobs:
     env:
       PYTHONHASHSEED: "0"
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPATH: src
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -43,8 +44,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: Tools/AetherForgeMCP/pyproject.toml
-      - name: Install package
-        run: python -m pip install --no-deps -e .
+      - name: Verify package imports
+        run: python -c "from aether_forge.server import dispatch; assert callable(dispatch)"
       - name: Compile source and tests
         run: python -m compileall -q src tests
       - name: Run complete unit and contract suite
