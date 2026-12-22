@@ -479,6 +479,28 @@ class CanonicalSchemaTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any("succeeded task" in error["message"] for error in result["errors"]))
 
+    def test_embedded_world_sector_id_must_match_world_owner(self):
+        document = valid_document()
+        document["worlds"][0]["sector_budget"]["sector_id"] = "other-world"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "relationship_mismatch" for error in result["errors"]))
+
+    def test_embedded_android_profile_id_must_match_build_profile_owner(self):
+        document = valid_document()
+        document["build_profiles"][0]["android_performance"]["profile_id"] = "other-profile"
+        result = validate_document(document)
+        self.assertTrue(any(error["code"] == "relationship_mismatch" for error in result["errors"]))
+
+    def test_asset_preflight_identity_and_license_must_match_asset_ref(self):
+        document = valid_document()
+        document["asset_refs"][0]["preflight"]["asset_id"] = "other-asset"
+        document["asset_refs"][0]["preflight"]["license"] = "GPL-3.0"
+        result = validate_document(document)
+        self.assertGreaterEqual(
+            sum(error["code"] in {"relationship_mismatch", "provenance_license_mismatch"} for error in result["errors"]),
+            2,
+        )
+
     def test_provenance_license_must_match_asset_ref_license(self):
         document = valid_document()
         document["provenance"][0]["license"] = "GPL-3.0"
