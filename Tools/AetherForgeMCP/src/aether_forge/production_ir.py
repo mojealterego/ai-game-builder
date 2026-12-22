@@ -784,7 +784,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                         scheme = urlsplit(uri).scheme.lower()
                     except ValueError:
                         scheme = ""
-                    if scheme not in {"asset", "https", "ipfs"}:
+                    if scheme not in {"asset", "https", "ipfs"} or (scheme == "https" and not urlsplit(uri).netloc):
                         _issue(errors, f"{path}.uri", "Canonical AssetRef URI must use asset://, https:// or ipfs://, not an engine-specific address.", "engine_coupling")
                 if not isinstance(record.get("media_type"), str) or _MEDIA_TYPE_RE.fullmatch(record.get("media_type", "").lower()) is None:
                     _issue(errors, f"{path}.media_type", "media_type must be a valid type/subtype media type.", "invalid_media_type")
@@ -846,7 +846,8 @@ def validate_document(document: Any) -> dict[str, Any]:
         if "sector_budget" in world and not isinstance(world["sector_budget"], dict):
             _issue(errors, f"$.worlds[{world_id}].sector_budget", "sector_budget must be an object.", "type_error")
     for scene_id, scene in scenes.items():
-        world = worlds.get(scene.get("world_id"))
+        world_id = scene.get("world_id")
+        world = worlds.get(world_id) if isinstance(world_id, str) else None
         if world is not None and scene_id not in world.get("scene_ids", []):
             _issue(errors, f"$.scenes[{scene_id}].world_id", "Owning world does not list this scene in scene_ids.", "relationship_mismatch")
         for entity_id in _check_id_list(scene.get("entity_ids"), f"$.scenes[{scene_id}].entity_ids", errors):
@@ -854,18 +855,21 @@ def validate_document(document: Any) -> dict[str, Any]:
         for graph_id in _check_id_list(scene.get("graph_ids"), f"$.scenes[{scene_id}].graph_ids", errors):
             _check_reference(graph_id, graphs, f"$.scenes[{scene_id}].graph_ids", errors)
     for entity_id, entity in entities.items():
-        scene = scenes.get(entity.get("scene_id"))
+        scene_id_ref = entity.get("scene_id")
+        scene = scenes.get(scene_id_ref) if isinstance(scene_id_ref, str) else None
         if scene is not None and entity_id not in scene.get("entity_ids", []):
             _issue(errors, f"$.entities[{entity_id}].scene_id", "Owning scene does not list this entity in entity_ids.", "relationship_mismatch")
         for component_id in _check_id_list(entity.get("component_ids"), f"$.entities[{entity_id}].component_ids", errors):
             _check_reference(component_id, components, f"$.entities[{entity_id}].component_ids", errors)
     for graph_id, graph in graphs.items():
         _check_reference(graph.get("scene_id"), scenes, f"$.graphs[{graph_id}].scene_id", errors)
-        scene = scenes.get(graph.get("scene_id"))
+        scene_id_ref = graph.get("scene_id")
+        scene = scenes.get(scene_id_ref) if isinstance(scene_id_ref, str) else None
         if scene is not None and graph_id not in scene.get("graph_ids", []):
             _issue(errors, f"$.graphs[{graph_id}].scene_id", "Owning scene does not list this graph in graph_ids.", "relationship_mismatch")
     for component_id, component in components.items():
-        entity = entities.get(component.get("entity_id"))
+        entity_id_ref = component.get("entity_id")
+        entity = entities.get(entity_id_ref) if isinstance(entity_id_ref, str) else None
         if entity is not None and component_id not in entity.get("component_ids", []):
             _issue(errors, f"$.components[{component_id}].entity_id", "Owning entity does not list this component in component_ids.", "relationship_mismatch")
     for task_id, task in agent_tasks.items():
