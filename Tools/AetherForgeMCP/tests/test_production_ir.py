@@ -378,7 +378,9 @@ class GraphValidationTests(unittest.TestCase):
 
     def test_narrative_requires_exactly_one_start_and_one_or_more_endings(self):
         document = valid_document()
-        document["graphs"][0]["nodes"] = document["graphs"][0]["nodes"][1:]
+        document["graphs"][0]["nodes"] = [document["graphs"][0]["nodes"][1]]
+        document["graphs"][0]["edges"] = []
+        document["graphs"][0].pop("start_node_id")
         result = validate_document(document)
         codes = {error["code"] for error in result["errors"]}
         self.assertIn("invalid_graph_start", codes)
@@ -529,17 +531,18 @@ class MigrationAndInteropTests(unittest.TestCase):
         document["worlds"][0]["sector_budget"]["texture_usage_mb"] = 1000
         budget_result = validate_aef001_compatibility(document)
         self.assertFalse(budget_result["valid"])
-        document = valid_document()
-        document["graphs"][0]["nodes"].append({
+        self.assertEqual(budget_result["errors"][0]["section"], "world_sectors")
+
+        malformed = valid_document()
+        malformed["graphs"][0]["nodes"].append({
             "id": "unreachable", "kind": "scene",
             "ports": [
                 {"id": "in", "direction": "input", "data_type": "flow"},
                 {"id": "out", "direction": "output", "data_type": "flow"},
             ],
         })
-        result = validate_aef001_compatibility(document)
-        self.assertFalse(result["valid"])
-        self.assertTrue(result["errors"])
+        with self.assertRaises(IRValidationError):
+            validate_aef001_compatibility(malformed)
 
     def test_engine_mapping_contracts_exist_for_all_three_engines(self):
         for engine in ("unity", "unreal", "godot"):
