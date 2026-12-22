@@ -34,6 +34,9 @@ Primary API: \`validate_document\`, \`canonical_json\`, \`canonical_sha256\`, \`
 
 Detailed design and validation boundaries: \`docs/architecture/canonical-game-production-ir.md\`.
 
+
+Narzędzia MCP udostępniają: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_validate_aef001` i `ir_build_engine_export_plan`. Są one read-only — nie zapisują projektu i nie uruchamiają kodu silnika.
+
 ## Unity project discovery adapter
 
 Dostępne narzędzia MCP:
@@ -85,7 +88,7 @@ Serwer używa transportu STDIO: wejście i wyjście to pojedyncze komunikaty JSO
 python -m unittest discover -s tests -v
 ```
 
-Aktualna macierz zawiera 54 testy: 27 adaptera Unity, 8 kontraktowych MCP i 19 walidatorów domenowych. Pokrywa deterministyczność i brak zmian w plikach, pusty/poprawny/niekompletny/uszkodzony projekt, GUID, referencje, symlinki, path traversal, Unicode, długie ścieżki, limity, timeouty, przerwane/błędne odczyty, zależności bezpośrednie i tranzytywne, raporty dry-run, kontrakt portu i transport JSON-RPC. Pełny przebieg lokalnej symulacji snapshotu źródeł z `main`: `compileall` oraz `python -m unittest discover -s tests -v`, wynik 54/54 PASS, exit code 0.
+Aktualna macierz zawiera 125 testów: 27 adaptera Unity, 19 walidatorów domenowych, 14 kontraktowych MCP i 65 testów Canonical Game Production IR/Narrative IR. Pokrywa deterministyczność i brak zmian w plikach, referencje i relacje, typowane parametry oraz porty grafów, cykle i osiągalność, migrację 0.9.0 → 1.0.0, round-trip, limity JSON, fuzzing z ustalonym seedem, spójność provenance, idempotency keys, mapowania Unity/Unreal/Godot i transport JSON-RPC. Wcześniejszy wynik 54/54 PASS dotyczył wyłącznie bazowego snapshotu AEF-002 — nie jest wynikiem najnowszej macierzy 125 testów. Najnowszy workflow AEF-003 został zarejestrowany, ale GitHub zwraca joby bez kroków i bez logów; pełny wynik AEF-003 pozostaje niepotwierdzony.
 
 ## Granice MVP
 
