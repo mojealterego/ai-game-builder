@@ -1,6 +1,8 @@
 import io
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from aether_forge.server import dispatch, serve
 
@@ -25,6 +27,45 @@ class McpProtocolTests(unittest.TestCase):
         })
         self.assertEqual(call["result"]["content"][0]["type"], "text")
         self.assertIn('"valid": true', call["result"]["content"][0]["text"])
+
+    def test_unity_tools_are_exposed_and_inspection_is_read_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "Game"
+            for name in ("Assets", "Packages", "ProjectSettings"):
+                (root / name).mkdir(parents=True, exist_ok=True)
+            (root / "Packages" / "manifest.json").write_text('{"dependencies":{}}')
+            (root / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 6000.0.20f1\\n")
+            (root / "Assets" / "Main.unity").write_text("scene")
+            listing = dispatch({"jsonrpc": "2.0", "id": 20, "method": "tools/list"})
+            names = {tool["name"] for tool in listing["result"]["tools"]}
+            self.assertIn("unity_inspect_project", names)
+            self.assertIn("unity_plan_changes", names)
+            call = dispatch({
+                "jsonrpc": "2.0", "id": 21, "method": "tools/call",
+                "params": {"name": "unity_inspect_project", "arguments": {"root": str(root)}},
+            })
+            payload = json.loads(call["result"]["content"][0]["text"])
+            self.assertTrue(payload["valid"])
+            self.assertEqual(payload["project"]["unity_version"], "6000.0.20f1")
+            self.assertTrue(payload["project"]["read_only"])
+
+    def test_unity_dry_run_never_executes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "Game"
+            for name in ("Assets", "Packages", "ProjectSettings"):
+                (root / name).mkdir(parents=True, exist_ok=True)
+            (root / "Packages" / "manifest.json").write_text('{"dependencies":{}}')
+            call = dispatch({
+                "jsonrpc": "2.0", "id": 22, "method": "tools/call",
+                "params": {"name": "unity_plan_changes", "arguments": {
+                    "root": str(root),
+                    "operations": [{"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "a" * 64}],
+                }},
+            })
+            payload = json.loads(call["result"]["content"][0]["text"])
+            self.assertTrue(payload["valid"])
+            self.assertFalse(payload["executed"])
+            self.assertEqual(payload["plan"][0]["execution"], "not_performed")
 
     def test_unknown_tool_and_method(self):
         unknown_tool = dispatch({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "shell_exec", "arguments": {}}})
