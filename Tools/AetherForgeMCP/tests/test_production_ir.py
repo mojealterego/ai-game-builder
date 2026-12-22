@@ -904,6 +904,12 @@ class CanonicalSerializationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_document_json(source)
 
+    def test_strict_json_parser_rejects_invalid_unicode_and_nfc_key_collisions(self):
+        with self.assertRaises(ValueError):
+            parse_document_json('{"value":"\ud800"}')
+        with self.assertRaises(ValueError):
+            parse_document_json('{"Café":1,"Cafe\u0301":2}')
+
     def test_parse_rejects_non_standard_nan(self):
         source = '{"value":NaN}'
         with self.assertRaises(ValueError):
