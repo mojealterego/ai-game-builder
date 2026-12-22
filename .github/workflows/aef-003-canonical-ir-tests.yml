@@ -43,32 +43,54 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - name: Compile source and tests
-        run: python -m compileall -q src tests
+        id: compile
+        continue-on-error: true
+        shell: bash
+        run: |
+          set +e
+          python -m compileall -q src tests > aef-003-compile-report.txt 2>&1
+          result=$?
+          cat aef-003-compile-report.txt
+          printf 'AEF003_COMPILE_EXIT_CODE=%s\n' "$result" >> aef-003-compile-report.txt
+          echo "exit_code=$result" >> "$GITHUB_OUTPUT"
+          exit "$result"
       - name: Run complete test suite and capture diagnostic report
         id: test_suite
+        continue-on-error: true
         shell: bash
         run: |
           set +e
           python -m unittest discover -s tests -v > aef-003-test-report.txt 2>&1
           result=$?
           cat aef-003-test-report.txt
-          printf '\nAEF003_EXIT_CODE=%s\n' "$result" >> aef-003-test-report.txt
+          printf 'AEF003_TEST_EXIT_CODE=%s\n' "$result" >> aef-003-test-report.txt
           {
             echo "## AEF-003 Python ${{ matrix.python-version }}"
             echo
-            echo "Test command: python -m unittest discover -s tests -v"
-            echo "Exit code: $result"
+            echo "Compile exit code: ${{ steps.compile.outputs.exit_code }}"
+            echo "Test exit code: $result"
             echo
-            echo '---'
-            tail -n 100 aef-003-test-report.txt
+            echo '--- compile output ---'
+            cat aef-003-compile-report.txt
+            echo
+            echo '--- test output ---'
+            tail -n 150 aef-003-test-report.txt
           } >> "$GITHUB_STEP_SUMMARY"
           echo "exit_code=$result" >> "$GITHUB_OUTPUT"
           exit "$result"
-      - name: Upload full test report
+      - name: Upload full test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: aef-003-test-report-python-${{ matrix.python-version }}
-          path: Tools/AetherForgeMCP/aef-003-test-report.txt
+          path: |
+            Tools/AetherForgeMCP/aef-003-compile-report.txt
+            Tools/AetherForgeMCP/aef-003-test-report.txt
           if-no-files-found: warn
           retention-days: 7
+      - name: Enforce success
+        if: always()
+        shell: bash
+        run: |
+          test "${{ steps.compile.outputs.exit_code }}" = "0"
+          test "${{ steps.test_suite.outputs.exit_code }}" = "0"
