@@ -12,6 +12,7 @@ from typing import Any, Mapping
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _NODE_KINDS = {"start", "scene", "choice", "action", "condition", "event", "data", "flow_control", "ending"}
+_CYCLE_POLICIES = {"forbidden", "allowed"}
 _PORT_DIRECTIONS = {"input", "output"}
 _PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", "object", "array", "json"}
 
@@ -165,11 +166,14 @@ class NarrativeGraphIR:
     nodes: tuple[NarrativeNodeIR, ...]
     edges: tuple[NarrativeEdgeIR, ...]
     metadata: Mapping[str, Any] = field(default_factory=dict)
+    cycle_policy: str = "forbidden"
 
     def __post_init__(self) -> None:
         _require_id(self.id, "NarrativeGraphIR.id")
         _require_id(self.scene_id, "NarrativeGraphIR.scene_id")
         _require_id(self.start_node_id, "NarrativeGraphIR.start_node_id")
+        if not isinstance(self.cycle_policy, str) or self.cycle_policy not in _CYCLE_POLICIES:
+            raise ValueError("NarrativeGraphIR.cycle_policy must be forbidden or allowed.")
         if not isinstance(self.nodes, tuple) or any(not isinstance(node, NarrativeNodeIR) for node in self.nodes):
             raise ValueError("NarrativeGraphIR.nodes must be a tuple of NarrativeNodeIR values.")
         if not isinstance(self.edges, tuple) or any(not isinstance(edge, NarrativeEdgeIR) for edge in self.edges):
@@ -185,7 +189,7 @@ class NarrativeGraphIR:
     def from_record(cls, record: Mapping[str, Any]) -> "NarrativeGraphIR":
         value = _require_mapping(
             record, "graph",
-            {"id", "scene_id", "kind", "start_node_id", "nodes", "edges", "metadata"},
+            {"id", "scene_id", "kind", "start_node_id", "cycle_policy", "nodes", "edges", "metadata"},
             {"id", "scene_id", "kind", "start_node_id", "nodes", "edges"},
         )
         if not isinstance(value["kind"], str) or value["kind"] != "narrative":
@@ -199,6 +203,7 @@ class NarrativeGraphIR:
             tuple(NarrativeNodeIR.from_record(node) for node in value["nodes"]),
             tuple(NarrativeEdgeIR.from_record(edge) for edge in value["edges"]),
             copy.deepcopy(value.get("metadata", {})),
+            value.get("cycle_policy", "forbidden"),
         )
 
     def to_record(self) -> dict[str, Any]:
@@ -207,6 +212,7 @@ class NarrativeGraphIR:
             "scene_id": self.scene_id,
             "kind": "narrative",
             "start_node_id": self.start_node_id,
+            "cycle_policy": self.cycle_policy,
             "nodes": [node.to_record() for node in self.nodes],
             "edges": [edge.to_record() for edge in self.edges],
             "metadata": copy.deepcopy(dict(self.metadata)),
