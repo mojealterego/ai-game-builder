@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   group: aef-003-canonical-ir-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   canonical-ir-tests:
