@@ -485,7 +485,8 @@
           "items": {
             "$ref": "#/$defs/Node"
           },
-          "maxItems": 50000
+          "maxItems": 50000,
+          "minItems": 1
         },
         "edges": {
           "type": "array",
