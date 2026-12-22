@@ -38,7 +38,7 @@ Adapter nie uruchamia Unity Editor, nie wykonuje C#, nie importuje assetów, nie
 - Odrzucane są symlinki wychodzące poza projekt; operacje dry-run nie mogą przechodzić przez symlinki.
 - Ścieżki zmian muszą być kanonicznymi ścieżkami POSIX w obrębie `Assets/`.
 - Operacje spoza allowlisty i dodatkowe pola są odrzucane.
-- Limit inwentaryzacji: 50 000 plików; limit odczytu tekstu: 2 MiB; limit hashowania pojedynczego assetu: 512 MiB.
+- Limit inwentaryzacji: 50 000 plików i 30 sekund; limit odczytu tekstu: 2 MiB; limit hashowania pojedynczego assetu: 512 MiB.
 - Błędy odczytu są raportowane jako ostrzeżenia; brak hasha nie jest przedstawiany jako zweryfikowany hash.
 - Nieznane typy assetów są raportowane, a nie interpretowane jako obsługiwane.
 
