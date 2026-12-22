@@ -37,6 +37,7 @@ class McpProtocolTests(unittest.TestCase):
         self.assertIn("ir_canonicalize_document", names)
         self.assertIn("ir_migrate_document", names)
         self.assertIn("ir_validate_aef001", names)
+        self.assertIn("ir_import_aef001_payloads", names)
         self.assertIn("ir_build_engine_export_plan", names)
         call = dispatch({
             "jsonrpc": "2.0", "id": 3, "method": "tools/call",
@@ -87,6 +88,28 @@ class McpProtocolTests(unittest.TestCase):
         })
         compatibility_payload = json.loads(compatibility["result"]["content"][0]["text"])
         self.assertTrue(compatibility_payload["valid"])
+
+    def test_ir_aef001_import_tool_merges_empty_fixture_bundle(self):
+        base = valid_ir_document()
+        response = dispatch({
+            "jsonrpc": "2.0", "id": 37, "method": "tools/call",
+            "params": {
+                "name": "ir_import_aef001_payloads",
+                "arguments": {
+                    "base_document": base,
+                    "payloads": {
+                        "narrative_graphs": [],
+                        "world_sectors": [],
+                        "android_profiles": [],
+                        "asset_preflights": [],
+                        "provenance_entries": [],
+                    },
+                },
+            },
+        })
+        result = json.loads(response["result"]["content"][0]["text"])
+        self.assertEqual(result, base)
+        self.assertNotIn("isError", response["result"])
 
     def test_ir_engine_export_plan_is_read_only(self):
         plan = dispatch({
