@@ -1092,6 +1092,8 @@ def export_aef001_validation_payloads(document: Any) -> dict[str, list[dict[str,
         if graph["kind"] != "narrative":
             continue
         narrative_graphs.append({
+            "graph_id": graph["id"],
+            "scene_id": graph["scene_id"],
             "start_node": graph["start_node_id"],
             "nodes": [{"id": node["id"], "kind": node["kind"]} for node in graph["nodes"]],
             "edges": [
@@ -1229,9 +1231,6 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
         world = world_index.get(world_id) if isinstance(world_id, str) else None
         if world is None:
             _issue(payload_errors, f"$.world_sectors[{index}].sector_id", "sector_id must resolve to an existing World.", "unresolved_reference")
-            continue
-        if budget.get("sector_id") != world_id:
-            _issue(payload_errors, f"$.world_sectors[{index}].sector_id", "Sector ID does not match the owning World.", "relationship_mismatch")
             continue
         world["sector_budget"] = copy.deepcopy(budget)
 
