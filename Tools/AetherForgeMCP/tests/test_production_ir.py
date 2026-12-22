@@ -689,6 +689,30 @@ class GraphValidationTests(unittest.TestCase):
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "invalid_cycle_policy" for error in result["errors"]))
 
+    def test_cycle_diagnostic_excludes_downstream_non_cyclic_nodes(self):
+        document = valid_document()
+        graph = document["graphs"][0]
+        graph["kind"] = "logic"
+        graph.pop("start_node_id")
+        graph["nodes"] = [
+            {"id": "root", "kind": "data", "ports": [{"id": "out", "direction": "output", "data_type": "flow"}]},
+            {"id": "loop", "kind": "data", "ports": [
+                {"id": "in", "direction": "input", "data_type": "flow"},
+                {"id": "out", "direction": "output", "data_type": "flow"},
+            ]},
+            {"id": "tail", "kind": "data", "ports": [{"id": "in", "direction": "input", "data_type": "flow"}]},
+        ]
+        graph["edges"] = [
+            {"id": "root-loop", "source_node_id": "root", "source_port_id": "out", "target_node_id": "loop", "target_port_id": "in"},
+            {"id": "loop-self", "source_node_id": "loop", "source_port_id": "out", "target_node_id": "loop", "target_port_id": "in"},
+            {"id": "loop-tail", "source_node_id": "loop", "source_port_id": "out", "target_node_id": "tail", "target_port_id": "in"},
+        ]
+        result = validate_document(document)
+        cycle_errors = [error for error in result["errors"] if error["code"] == "graph_cycle"]
+        self.assertEqual(len(cycle_errors), 1)
+        self.assertIn("loop", cycle_errors[0]["message"])
+        self.assertNotIn("tail", cycle_errors[0]["message"])
+
     def test_graph_cycles_are_rejected(self):
         document = valid_document()
         graph = document["graphs"][0]
