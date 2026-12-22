@@ -183,12 +183,12 @@ def inspect_unity_project(root_value: Any) -> dict[str, Any]:
                     warnings.append("Packages/packages-lock.json nie zawiera obiektu dependencies.")
         except (OSError, UnicodeError, json.JSONDecodeError):
             warnings.append("Nie można poprawnie odczytać Packages/packages-lock.json.")
-    for package_name, package_version in sorted(requested.items()):
+    for package_name in sorted(set(requested) | set(resolved)):
         lock_entry = resolved.get(package_name, {})
         resolved_version = lock_entry.get("version") if isinstance(lock_entry.get("version"), str) else None
         source = lock_entry.get("source") if isinstance(lock_entry.get("source"), str) else None
         dependencies.append({
-            "name": package_name, "requested": package_version,
+            "name": package_name, "requested": requested.get(package_name),
             "resolved": resolved_version, "source": source,
         })
 
