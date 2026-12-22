@@ -95,6 +95,12 @@ class UnityAdapterTests(unittest.TestCase):
             self.assertTrue(result["valid"])
             self.assertFalse(result["executed"])
             self.assertEqual(len(result["plan"]), 2)
+            repeated = plan_unity_changes(str(root), [
+                {"action": "create_asset", "path": "Assets/New.asset", "content_sha256": "c" * 64},
+                {"action": "replace_asset", "path": "Assets/Notes.txt", "content_sha256": "d" * 64},
+            ])
+            self.assertEqual(result["plan_sha256"], repeated["plan_sha256"])
+            self.assertEqual(len(result["plan_sha256"]), 64)
 
     def test_dry_run_rejects_duplicate_and_noncanonical_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
