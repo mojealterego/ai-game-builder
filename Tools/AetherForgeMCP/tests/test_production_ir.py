@@ -961,6 +961,39 @@ class MigrationAndInteropTests(unittest.TestCase):
         self.assertEqual(len(imported["provenance"]), 1)
         self.assertTrue(validate_aef001_compatibility(imported)["valid"])
 
+    def test_aef001_import_can_create_graph_with_explicit_existing_scene_owner(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = "graph-story"
+        payloads["narrative_graphs"][0]["scene_id"] = "scene-main"
+
+        base = copy.deepcopy(full_document)
+        base["graphs"] = []
+        base["scenes"][0]["graph_ids"] = []
+        imported = import_aef001_validation_payloads(base, payloads)
+        self.assertEqual(len(imported["graphs"]), 1)
+        self.assertEqual(imported["graphs"][0]["id"], "graph-story")
+        self.assertEqual(imported["graphs"][0]["scene_id"], "scene-main")
+        self.assertEqual(imported["scenes"][0]["graph_ids"], ["graph-story"])
+        self.assertTrue(validate_document(imported)["valid"])
+
+    def test_aef001_import_cannot_create_graph_without_explicit_scene_owner(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["narrative_graphs"][0]["graph_id"] = "new-graph"
+        base = copy.deepcopy(full_document)
+        base["graphs"] = []
+        base["scenes"][0]["graph_ids"] = []
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(base, payloads)
+
+    def test_aef001_import_rejects_duplicate_section_identities(self):
+        full_document = valid_document()
+        payloads = export_aef001_validation_payloads(full_document)
+        payloads["world_sectors"].append(copy.deepcopy(payloads["world_sectors"][0]))
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(full_document, payloads)
+
     def test_aef001_import_requires_existing_graph_asset_world_and_profile_records(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
