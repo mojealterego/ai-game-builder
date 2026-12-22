@@ -543,8 +543,8 @@ def _validate_graph(
         _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
     nodes_raw = graph.get("nodes")
     edges_raw = graph.get("edges")
-    if not isinstance(nodes_raw, list) or len(nodes_raw) > MAX_COLLECTION_ITEMS:
-        _issue(errors, f"{path}.nodes", "Expected a bounded array of graph nodes.", "type_error")
+    if not isinstance(nodes_raw, list) or not nodes_raw or len(nodes_raw) > MAX_COLLECTION_ITEMS:
+        _issue(errors, f"{path}.nodes", f"Expected a non-empty array of at most {MAX_COLLECTION_ITEMS} graph nodes.", "type_error")
         nodes_raw = []
     if not isinstance(edges_raw, list) or len(edges_raw) > MAX_COLLECTION_ITEMS:
         _issue(errors, f"{path}.edges", "Expected a bounded array of graph edges.", "type_error")
@@ -699,11 +699,14 @@ def _validate_graph(
             _issue(errors, f"{path}.nodes", "Narrative graph must contain at least one ending node.", "missing_graph_ending")
         if starts and start_node_id != starts[0]:
             _issue(errors, f"{path}.start_node_id", "start_node_id must equal the unique start node identifier.", "invalid_graph_start")
+    if kind == "state" and start_node_id is None:
+        _issue(errors, f"{path}.start_node_id", "State graphs require an explicit initial state.", "missing_field")
+
+    reachable: set[str] = set()
     if start_node_id is not None:
         if not isinstance(start_node_id, str) or start_node_id not in nodes:
             _issue(errors, f"{path}.start_node_id", "Start node reference does not resolve.", "unresolved_reference")
         else:
-            reachable: set[str] = set()
             pending = deque([start_node_id])
             while pending:
                 current = pending.popleft()
@@ -711,18 +714,26 @@ def _validate_graph(
                     continue
                 reachable.add(current)
                 pending.extend(sorted(adjacency[current] - reachable))
-            unreachable = sorted(set(nodes) - reachable)
-            if unreachable:
-                _issue(errors, f"{path}.nodes", f"Unreachable graph nodes: {', '.join(unreachable)}.", "unreachable_state")
-            if kind == "narrative":
-                dead_ends = sorted(
-                    node_id for node_id in reachable
-                    if nodes[node_id].get("kind") != "ending" and not adjacency[node_id]
-                )
-                if dead_ends:
-                    _issue(errors, f"{path}.nodes", f"Narrative dead ends: {', '.join(dead_ends)}.", "dead_end")
-    elif kind == "narrative":
-        _issue(errors, f"{path}.start_node_id", "Narrative graph requires start_node_id.", "missing_field")
+    elif kind in {"logic", "data"}:
+        roots = sorted(node_id for node_id in nodes if indegree[node_id] == 0)
+        pending = deque(roots)
+        while pending:
+            current = pending.popleft()
+            if current in reachable:
+                continue
+            reachable.add(current)
+            pending.extend(sorted(adjacency[current] - reachable))
+
+    unreachable = sorted(set(nodes) - reachable)
+    if unreachable:
+        _issue(errors, f"{path}.nodes", f"Unreachable graph nodes: {', '.join(unreachable)}.", "unreachable_state")
+    if kind == "narrative":
+        dead_ends = sorted(
+            node_id for node_id in reachable
+            if nodes[node_id].get("kind") != "ending" and not adjacency[node_id]
+        )
+        if dead_ends:
+            _issue(errors, f"{path}.nodes", f"Narrative dead ends: {', '.join(dead_ends)}.", "dead_end")
 
 
 def _validate_task_dependencies(tasks: dict[str, dict[str, Any]], errors: list[dict[str, str]]) -> None:
