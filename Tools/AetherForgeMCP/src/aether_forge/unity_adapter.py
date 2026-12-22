@@ -353,9 +353,24 @@ def plan_unity_changes(root_value: Any, operations: Any) -> dict[str, Any]:
             "execution": "not_performed",
         })
 
+    report_payload = {
+        "report_version": "1",
+        "project": root.name,
+        "errors": errors,
+        "plan": plan,
+        "executed": False,
+    }
+    canonical_report = json.dumps(
+        report_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
     return {
-        "valid": not errors, "status": "Success" if not errors else "Error",
-        "errors": errors, "plan": plan, "executed": False,
+        "valid": not errors,
+        "status": "Success" if not errors else "Error",
+        "errors": errors,
+        "plan": plan,
+        "executed": False,
+        "report_version": "1",
+        "plan_sha256": hashlib.sha256(canonical_report).hexdigest(),
     }
 
 
