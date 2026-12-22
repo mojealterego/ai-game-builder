@@ -435,7 +435,7 @@ def _validate_parameters(component: dict[str, Any], path: str, errors: list[dict
         if name in names:
             _issue(errors, f"{parameter_path}.name", f"Duplicate parameter {name!r}.", "duplicate_parameter")
         names.add(name)
-        if parameter_type not in _PARAMETER_TYPES:
+        if not isinstance(parameter_type, str) or parameter_type not in _PARAMETER_TYPES:
             _issue(errors, f"{parameter_path}.type", f"Unsupported parameter type {parameter_type!r}.", "unsupported_type")
         elif "value" in parameter and not _parameter_value_matches(parameter_type, parameter["value"]):
             _issue(errors, f"{parameter_path}.value", f"Value does not match declared type {parameter_type!r}.", "type_mismatch")
@@ -484,7 +484,7 @@ def _validate_graph(
         errors,
     )
     kind = graph.get("kind")
-    if kind not in _GRAPH_KINDS:
+    if not isinstance(kind, str) or kind not in _GRAPH_KINDS:
         _issue(errors, f"{path}.kind", f"Unsupported graph kind {kind!r}.", "unsupported_type")
     nodes_raw = graph.get("nodes")
     edges_raw = graph.get("edges")
@@ -496,6 +496,7 @@ def _validate_graph(
         edges_raw = []
 
     nodes: dict[str, dict[str, Any]] = {}
+    node_port_maps: dict[str, dict[str, dict[str, Any]]] = {}
     adjacency: dict[str, set[str]] = {}
     node_order: list[str] = []
     for index, node in enumerate(nodes_raw):
@@ -517,7 +518,7 @@ def _validate_graph(
             _issue(errors, f"{node_path}.id", f"Duplicate node identifier {node_id!r}.", "duplicate_identifier")
             continue
         node_kind = node.get("kind")
-        if node_kind not in _NODE_KINDS:
+        if not isinstance(node_kind, str) or node_kind not in _NODE_KINDS:
             _issue(errors, f"{node_path}.kind", f"Unsupported node kind {node_kind!r}.", "unsupported_type")
         nodes[node_id] = node
         adjacency[node_id] = set()
@@ -552,14 +553,14 @@ def _validate_graph(
                 continue
             direction = port.get("direction")
             data_type = port.get("data_type")
-            if direction not in {"input", "output"}:
+            if not isinstance(direction, str) or direction not in {"input", "output"}:
                 _issue(errors, f"{port_path}.direction", "Port direction must be input or output.", "invalid_port")
-            if data_type not in _PORT_TYPES:
+            if not isinstance(data_type, str) or data_type not in _PORT_TYPES:
                 _issue(errors, f"{port_path}.data_type", f"Unsupported port data type {data_type!r}.", "unsupported_type")
             if "required" in port and not isinstance(port["required"], bool):
                 _issue(errors, f"{port_path}.required", "required must be boolean.", "type_error")
             port_map[port_id] = port
-        node["_validated_ports"] = port_map
+        node_port_maps[node_id] = port_map
 
     indegree = {node_id: 0 for node_id in node_order}
     connected_inputs: dict[tuple[str, str], int] = defaultdict(int)
@@ -595,8 +596,8 @@ def _validate_graph(
             continue
         source_port_id = edge.get("source_port_id")
         target_port_id = edge.get("target_port_id")
-        source_port = source.get("_validated_ports", {}).get(source_port_id)
-        target_port = target.get("_validated_ports", {}).get(target_port_id)
+        source_port = node_port_maps.get(source_id, {}).get(source_port_id) if isinstance(source_port_id, str) else None
+        target_port = node_port_maps.get(target_id, {}).get(target_port_id) if isinstance(target_port_id, str) else None
         if source_port is None:
             _issue(errors, f"{edge_path}.source_port_id", "Source output port does not resolve.", "unresolved_reference")
         elif source_port.get("direction") != "output":
@@ -608,7 +609,9 @@ def _validate_graph(
         if source_port is not None and target_port is not None:
             source_type = source_port.get("data_type")
             target_type = target_port.get("data_type")
-            if source_type in _PORT_TYPES and target_type in _PORT_TYPES and not _port_type_compatible(source_type, target_type):
+            if (isinstance(source_type, str) and source_type in _PORT_TYPES
+                    and isinstance(target_type, str) and target_type in _PORT_TYPES
+                    and not _port_type_compatible(source_type, target_type)):
                 _issue(errors, edge_path, f"Incompatible port types: {source_type!r} -> {target_type!r}.", "type_mismatch")
             connected_inputs[(target_id, target_port_id)] += 1
             if connected_inputs[(target_id, target_port_id)] > 1:
@@ -617,8 +620,8 @@ def _validate_graph(
         indegree[target_id] += 1
 
     for node_id, node in nodes.items():
-        for port_id, port in node.get("_validated_ports", {}).items():
-            if port.get("direction") == "input" and port.get("required", False):
+        for port_id, port in node_port_maps.get(node_id, {}).items():
+            if port.get("direction") == "input" and port.get("required") is True:
                 if connected_inputs[(node_id, port_id)] == 0:
                     _issue(errors, f"{path}.nodes[{node_id}].ports[{port_id}]", "Required input port is not connected.", "unconnected_port")
 
@@ -637,7 +640,7 @@ def _validate_graph(
         if starts and start_node_id != starts[0]:
             _issue(errors, f"{path}.start_node_id", "start_node_id must equal the unique start node identifier.", "invalid_graph_start")
     if start_node_id is not None:
-        if start_node_id not in nodes:
+        if not isinstance(start_node_id, str) or start_node_id not in nodes:
             _issue(errors, f"{path}.start_node_id", "Start node reference does not resolve.", "unresolved_reference")
         else:
             reachable: set[str] = set()
@@ -729,7 +732,8 @@ def validate_document(document: Any) -> dict[str, Any]:
             path = f"$.{name}[{record_id}]"
             if name == "worlds":
                 _check_object(record, path, {"id", "project_id", "name", "scene_ids"}, {"id", "project_id", "name", "scene_ids", "settings", "sector_budget"}, errors)
-                _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
+                if record.get("project_id") != project_id:
+                    _issue(errors, f"{path}.project_id", "Project reference must resolve to the root project.", "unresolved_reference")
                 _check_text(record.get("name"), f"{path}.name", errors, max_length=256)
                 scene_ids = _check_id_list(record.get("scene_ids"), f"{path}.scene_ids", errors)
                 _check_reciprocal(record_id, scene_ids, scenes, "world_id", f"{path}.scene_ids", errors)
@@ -790,12 +794,11 @@ def validate_document(document: Any) -> dict[str, Any]:
                 if "preflight" in record and not isinstance(record["preflight"], dict):
                     _issue(errors, f"{path}.preflight", "preflight must be an object.", "type_error")
             elif name == "graphs":
-                _check_graph_dummy = None
                 _validate_graph(record, path, components, assets, errors)
             elif name == "build_profiles":
                 _check_object(record, path, {"id", "project_id", "engine", "target_platform", "settings"}, {"id", "project_id", "engine", "target_platform", "settings", "android_performance"}, errors)
                 _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
-                if record.get("engine") not in _ENGINE_IDS:
+                if not isinstance(record.get("engine"), str) or record.get("engine") not in _ENGINE_IDS:
                     _issue(errors, f"{path}.engine", f"Unsupported engine {record.get('engine')!r}.", "unsupported_engine")
                 _check_text(record.get("target_platform"), f"{path}.target_platform", errors, max_length=128)
                 if not isinstance(record.get("settings"), dict):
@@ -806,7 +809,7 @@ def validate_document(document: Any) -> dict[str, Any]:
                 _check_object(record, path, {"id", "project_id", "task_type", "status", "input", "depends_on"}, {"id", "project_id", "task_type", "status", "input", "output", "depends_on", "idempotency_key"}, errors)
                 _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
                 _check_text(record.get("task_type"), f"{path}.task_type", errors, max_length=128)
-                if record.get("status") not in _TASK_STATUSES:
+                if not isinstance(record.get("status"), str) or record.get("status") not in _TASK_STATUSES:
                     _issue(errors, f"{path}.status", f"Unsupported task status {record.get('status')!r}.", "unsupported_status")
                 if not isinstance(record.get("input"), dict):
                     _issue(errors, f"{path}.input", "input must be an object.", "type_error")
@@ -839,17 +842,30 @@ def validate_document(document: Any) -> dict[str, Any]:
         if "sector_budget" in world and not isinstance(world["sector_budget"], dict):
             _issue(errors, f"$.worlds[{world_id}].sector_budget", "sector_budget must be an object.", "type_error")
     for scene_id, scene in scenes.items():
+        world = worlds.get(scene.get("world_id"))
+        if world is not None and scene_id not in world.get("scene_ids", []):
+            _issue(errors, f"$.scenes[{scene_id}].world_id", "Owning world does not list this scene in scene_ids.", "relationship_mismatch")
         for entity_id in _check_id_list(scene.get("entity_ids"), f"$.scenes[{scene_id}].entity_ids", errors):
             _check_reference(entity_id, entities, f"$.scenes[{scene_id}].entity_ids", errors)
         for graph_id in _check_id_list(scene.get("graph_ids"), f"$.scenes[{scene_id}].graph_ids", errors):
             _check_reference(graph_id, graphs, f"$.scenes[{scene_id}].graph_ids", errors)
     for entity_id, entity in entities.items():
+        scene = scenes.get(entity.get("scene_id"))
+        if scene is not None and entity_id not in scene.get("entity_ids", []):
+            _issue(errors, f"$.entities[{entity_id}].scene_id", "Owning scene does not list this entity in entity_ids.", "relationship_mismatch")
         for component_id in _check_id_list(entity.get("component_ids"), f"$.entities[{entity_id}].component_ids", errors):
             _check_reference(component_id, components, f"$.entities[{entity_id}].component_ids", errors)
     for graph_id, graph in graphs.items():
         _check_reference(graph.get("scene_id"), scenes, f"$.graphs[{graph_id}].scene_id", errors)
+        scene = scenes.get(graph.get("scene_id"))
+        if scene is not None and graph_id not in scene.get("graph_ids", []):
+            _issue(errors, f"$.graphs[{graph_id}].scene_id", "Owning scene does not list this graph in graph_ids.", "relationship_mismatch")
+    for component_id, component in components.items():
+        entity = entities.get(component.get("entity_id"))
+        if entity is not None and component_id not in entity.get("component_ids", []):
+            _issue(errors, f"$.components[{component_id}].entity_id", "Owning entity does not list this component in component_ids.", "relationship_mismatch")
     for task_id, task in agent_tasks.items():
-        if task.get("status") not in _TASK_STATUSES:
+        if not isinstance(task.get("status"), str) or task.get("status") not in _TASK_STATUSES:
             continue
     _validate_task_dependencies(agent_tasks, errors)
 
@@ -964,7 +980,7 @@ def validate_aef001_compatibility(document: Any) -> dict[str, Any]:
 
 def get_engine_mapping_contract(engine: str) -> dict[str, Any]:
     """Return a copy of the documented IR-to-engine mapping contract."""
-    if engine not in ENGINE_MAPPING_CONTRACTS:
+    if not isinstance(engine, str) or engine not in ENGINE_MAPPING_CONTRACTS:
         raise ValueError(f"Unsupported engine {engine!r}; expected unity, unreal or godot.")
     return copy.deepcopy({"engine": engine, **ENGINE_MAPPING_CONTRACTS[engine]})
 
