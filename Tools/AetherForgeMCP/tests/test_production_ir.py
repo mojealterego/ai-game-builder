@@ -380,6 +380,7 @@ class CanonicalSchemaTests(unittest.TestCase):
         }
         self.assertEqual(set(schema["required"]), required)
         self.assertEqual(schema["properties"]["schema_version"]["const"], CURRENT_SCHEMA_VERSION)
+        self.assertIn("idempotency_key", schema["$defs"]["AgentTask"]["required"])
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["cycle_policy"]["enum"], ["forbidden", "allowed"])
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["nodes"]["minItems"], 1)
 
@@ -609,8 +610,8 @@ class CanonicalSchemaTests(unittest.TestCase):
     def test_task_dependency_cycle_is_rejected(self):
         document = valid_document()
         document["agent_tasks"] = [
-            {"id": "task-a", "project_id": "project-main", "task_type": "a", "status": "queued", "input": {}, "depends_on": ["task-b"]},
-            {"id": "task-b", "project_id": "project-main", "task_type": "b", "status": "queued", "input": {}, "depends_on": ["task-a"]},
+            {"id": "task-a", "project_id": "project-main", "task_type": "a", "status": "queued", "input": {}, "depends_on": ["task-b"], "idempotency_key": "project-main:task-a"},
+            {"id": "task-b", "project_id": "project-main", "task_type": "b", "status": "queued", "input": {}, "depends_on": ["task-a"], "idempotency_key": "project-main:task-b"},
         ]
         result = validate_document(document)
         self.assertTrue(any(error["code"] == "dependency_cycle" for error in result["errors"]))
