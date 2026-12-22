@@ -214,6 +214,9 @@ def migrate_document(document: Any) -> dict[str, Any]:
     if not isinstance(document, dict):
         raise IRValidationError([{"code": "invalid_root", "path": "$", "message": "IR root must be an object."}])
     version = document.get("schema_version")
+    migration_errors: list[dict[str, str]] = []
+    if not _check_json_tree(document, migration_errors):
+        raise IRValidationError(migration_errors)
     if version == CURRENT_SCHEMA_VERSION:
         return copy.deepcopy(document)
     if version != LEGACY_SCHEMA_VERSION:
@@ -223,9 +226,6 @@ def migrate_document(document: Any) -> dict[str, Any]:
             "message": f"Supported versions are {LEGACY_SCHEMA_VERSION} and {CURRENT_SCHEMA_VERSION}; received {version!r}.",
         }])
 
-    migration_errors: list[dict[str, str]] = []
-    if not _check_json_tree(document, migration_errors):
-        raise IRValidationError(migration_errors)
     migrated = copy.deepcopy(document)
     if "asset_refs" in migrated or "graphs" in migrated:
         raise IRValidationError([{
