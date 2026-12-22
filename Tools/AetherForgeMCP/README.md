@@ -1,8 +1,8 @@
 # AETHER-FORGE MCP Core
 
-Pierwszy, niezależny moduł serwera AETHER-FORGE dla projektu Unity ai-game-builder.
+Niezależny moduł serwera AETHER-FORGE dla repozytorium `ai-game-builder`.
 
-## Zakres wersji 0.1
+## Zakres
 
 - MCP przez STDIO i JSON-RPC 2.0.
 - Allowlista narzędzi; brak shell, dostępu do dowolnego systemu plików i destrukcyjnych akcji silnika.
@@ -11,6 +11,36 @@ Pierwszy, niezależny moduł serwera AETHER-FORGE dla projektu Unity ai-game-bui
 - Walidacja profili Android: budżet czasu klatki, RAM, tekstury i zapas termiczny.
 - Preflight assetów: budżet trójkątów, metry, LOD, konwencja normal map, licencja i kontrola hero assetów.
 - Kanoniczny wpis provenance z hashem SHA-256 — bez automatycznego zapisu na dysk i bez deklarowania praw autorskich.
+
+## Unity project discovery adapter
+
+Dostępne narzędzia MCP:
+
+- `unity_inspect_project` — read-only inwentaryzacja lokalnego projektu Unity.
+- `unity_plan_changes` — walidacja propozycji zmian w `Assets/`; zwraca wyłącznie dry-run i nigdy nie zapisuje plików.
+
+Inspekcja obejmuje:
+
+- kontrolę korzenia projektu oraz wymaganych katalogów `Assets/`, `Packages/`, `ProjectSettings/`;
+- odczyt wersji edytora z `ProjectSettings/ProjectVersion.txt`;
+- katalog scen, prefabów, skryptów, materiałów, tekstur, modeli i audio;
+- SHA-256 plików i stabilne sortowanie wyników;
+- GUID, duplikaty GUID i brakujące referencje w obsługiwanych plikach tekstowych;
+- zależności bezpośrednie z `Packages/manifest.json` oraz rozwiązane/transitive wpisy z `Packages/packages-lock.json`;
+- raport rozszerzeń plików w `Assets/`, których adapter nie klasyfikuje;
+- ograniczenia liczby plików, rozmiaru tekstu i hashowania assetów.
+
+Adapter nie uruchamia Unity Editor, nie wykonuje C#, nie importuje assetów, nie zapisuje ani nie usuwa plików. Nie jest jeszcze wtyczką edytora Unity ani kanałem IPC z działającym procesem edytora. Dry-run jest planem i walidacją — nie wykonaniem zmian.
+
+## Bezpieczeństwo i ograniczenia
+
+- Odczyt projektu jest domyślnie read-only.
+- Odrzucane są symlinki wychodzące poza projekt; operacje dry-run nie mogą przechodzić przez symlinki.
+- Ścieżki zmian muszą być kanonicznymi ścieżkami POSIX w obrębie `Assets/`.
+- Operacje spoza allowlisty i dodatkowe pola są odrzucane.
+- Limit inwentaryzacji: 50 000 plików; limit odczytu tekstu: 2 MiB; limit hashowania pojedynczego assetu: 512 MiB.
+- Błędy odczytu są raportowane jako ostrzeżenia; brak hasha nie jest przedstawiany jako zweryfikowany hash.
+- Nieznane typy assetów są raportowane, a nie interpretowane jako obsługiwane.
 
 ## Wymagania
 
@@ -32,22 +62,8 @@ Serwer używa transportu STDIO: wejście i wyjście to pojedyncze komunikaty JSO
 python -m unittest discover -s tests -v
 ```
 
-## Podłączenie do klienta MCP
-
-Konfiguracja przykładowa (lokalna, ścieżkę należy dostosować):
-
-```json
-{
-  "mcpServers": {
-    "aether-forge": {
-      "command": "python",
-      "args": ["-m", "aether_forge.server"],
-      "env": { "PYTHONPATH": "Tools/AetherForgeMCP/src" }
-    }
-  }
-}
-```
+Testy adaptera obejmują deterministyczność, brak zmian w plikach, niekompletne projekty, GUID, brakujące referencje, symlinki, path traversal, duplikaty operacji, błędy odczytu, limity, zależności pakietów i nieznane rozszerzenia. Testy serwera obejmują ekspozycję narzędzi MCP i potwierdzają, że dry-run nie wykonuje operacji.
 
 ## Granice MVP
 
-To jest pierwszy rdzeń walidacyjny, a nie gotowa integracja z Unreal/Unity. Nie ma jeszcze adaptera edytora, solvera SMT, generatora assetów, zapisów do projektu, buildów AAB ani pomiarów urządzeń. Narzędzia zwracają wyniki walidacji danych przekazanych przez klienta. Każda kolejna integracja będzie dodawana jako osobny adapter z testami kontraktowymi i symulacją awarii.
+To jest niezależny rdzeń walidacyjny i read-only Unity project discovery adapter. Nie jest to jeszcze pełny edytor wizualny, interpreter Mind Map/Asset Graph, kompilator Unreal, solver SMT/Z3, generator assetów ani pipeline buildów AAB. Każda kolejna integracja silnika pozostaje osobnym adapterem z własnym kontraktem i testami.
