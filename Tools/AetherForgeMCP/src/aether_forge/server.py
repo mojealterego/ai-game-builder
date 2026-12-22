@@ -309,22 +309,27 @@ def dispatch(message: Any) -> dict[str, Any] | None:
 def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | None = None) -> None:
     """Serve newline-delimited JSON-RPC messages over stdio."""
     for raw_line in input_stream:
-        if len(raw_line.encode("utf-8")) > MAX_MESSAGE_BYTES:
-            response = _rpc_error(None, -32700, "Message exceeds maximum size")
+        try:
+            raw_size = len(raw_line.encode("utf-8", errors="strict"))
+        except UnicodeEncodeError:
+            response = _rpc_error(None, -32700, "Input is not valid UTF-8 text")
         else:
-            try:
-                message = json.loads(
-                    raw_line,
-                    object_pairs_hook=_unique_rpc_object,
-                    parse_constant=_reject_json_constant,
-                    parse_float=_finite_json_float,
-                )
-            except (json.JSONDecodeError, RecursionError, ValueError):
-                response = _rpc_error(None, -32700, "Parse error, duplicate keys, non-finite number or excessive nesting")
+            if raw_size > MAX_MESSAGE_BYTES:
+                response = _rpc_error(None, -32700, "Message exceeds maximum size")
             else:
-                response = dispatch(message)
+                try:
+                    message = json.loads(
+                        raw_line,
+                        object_pairs_hook=_unique_rpc_object,
+                        parse_constant=_reject_json_constant,
+                        parse_float=_finite_json_float,
+                    )
+                except (json.JSONDecodeError, RecursionError, ValueError):
+                    response = _rpc_error(None, -32700, "Parse error, duplicate keys, non-finite number or excessive nesting")
+                else:
+                    response = dispatch(message)
         if response is not None:
-            output_stream.write(json.dumps(response, ensure_ascii=False, separators=(",", ":")) + "\n")
+            output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
             output_stream.flush()
 
 
