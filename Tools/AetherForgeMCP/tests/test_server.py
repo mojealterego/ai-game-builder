@@ -179,6 +179,23 @@ class McpProtocolTests(unittest.TestCase):
         self.assertTrue(invalid_args["result"]["isError"])
         self.assertIn("ram_budget_mb", invalid_args["result"]["content"][0]["text"])
 
+    def test_stdio_parser_rejects_duplicate_json_keys(self):
+        input_stream = io.StringIO(
+            '{"jsonrpc":"2.0","id":9,"method":"ping","params":{"value":1,"value":2}}\n'
+        )
+        output_stream = io.StringIO()
+        serve(input_stream, output_stream)
+        response = json.loads(output_stream.getvalue())
+        self.assertEqual(response["error"]["code"], -32700)
+        self.assertIn("duplicate keys", response["error"]["message"])
+
+    def test_stdio_parser_rejects_non_finite_json_numbers(self):
+        input_stream = io.StringIO('{"jsonrpc":"2.0","id":10,"method":"ping","params":{"value":1e999}}\n')
+        output_stream = io.StringIO()
+        serve(input_stream, output_stream)
+        response = json.loads(output_stream.getvalue())
+        self.assertEqual(response["error"]["code"], -32700)
+
     def test_stdio_stream_parse_error_and_normal_request(self):
         input_stream = io.StringIO("not-json\n" + json.dumps({"jsonrpc": "2.0", "id": 7, "method": "ping"}) + "\n" + json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
         output_stream = io.StringIO()
