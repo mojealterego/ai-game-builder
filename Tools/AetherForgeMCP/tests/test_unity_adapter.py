@@ -120,6 +120,42 @@ class UnityAdapterTests(unittest.TestCase):
             self.assertFalse(result["valid"])
             self.assertFalse(result["executed"])
 
+    def test_package_dependencies_and_lock_resolution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Packages" / "manifest.json").write_text(
+                '{"dependencies":{"com.unity.inputsystem":"1.11.2","com.unity.test-framework":"1.4.5"}}'
+            )
+            (root / "Packages" / "packages-lock.json").write_text(
+                '{"dependencies":{"com.unity.inputsystem":{"version":"1.11.2","source":"registry"},'
+                '"com.unity.test-framework":{"version":"1.4.5","source":"registry"}}}'
+            )
+            result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertEqual(len(result["dependencies"]), 2)
+            input_system = next(item for item in result["dependencies"] if item["name"] == "com.unity.inputsystem")
+            self.assertEqual(input_system["requested"], "1.11.2")
+            self.assertEqual(input_system["resolved"], "1.11.2")
+            self.assertEqual(input_system["source"], "registry")
+
+    def test_malformed_package_manifest_is_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Packages" / "manifest.json").write_text("{invalid")
+            result = inspect_unity_project(str(root))
+            self.assertTrue(result["valid"])
+            self.assertTrue(any("manifest.json" in warning for warning in result["warnings"]))
+
+    def test_unknown_asset_extensions_are_reported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self.make_project(Path(tmp) / "Game")
+            (root / "Assets" / "Custom.assetdata").write_text("custom")
+            result = inspect_unity_project(str(root))
+            self.assertEqual(
+                result["unknown_asset_types"],
+                [{"extension": ".assetdata", "count": 1}],
+            )
+
     def test_invalid_inputs(self):
         self.assertFalse(inspect_unity_project("")["valid"])
         self.assertFalse(inspect_unity_project(None)["valid"])
