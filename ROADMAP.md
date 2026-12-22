@@ -222,9 +222,10 @@ Kryteria zaliczenia:
 - [x] Ochrona przed symlink escape, path traversal, powtarzanymi operacjami i nadmiernym rozmiarem wejścia.
 - [x] Budżet skanowania 30 s, limit 50 000 plików, limit tekstu 2 MiB i limit hashowania assetu 512 MiB.
 - [x] Rozszerzone testy adaptera: Unicode, długie ścieżki, timeout, przerwany odczyt, brak uprawnień, uszkodzony manifest pakietów i zależności tranzytywne.
+- [x] Dodany jawny kontrakt `UnityProjectPort` niezależny od transportu oraz implementacja filesystem adaptera; MCP wywołuje port.
 - [x] Dodane testy kontraktowe MCP dla `unity_inspect_project` i `unity_plan_changes`.
 - [x] Zaktualizowana dokumentacja adaptera i jawnie opisane granice integracji: to jest filesystem discovery + dry-run, a nie procesowy plugin/IPC do działającego Unity Editor.
-- [x] 21 testów adaptera wykonano w lokalnej, odizolowanej symulacji logiki i fixture; wynik 21/21 PASS.
+- [x] 22 testy adaptera i portu wykonano w lokalnej, odizolowanej symulacji logiki i fixture; wynik 22/22 PASS.
 - [ ] Uruchomić kanoniczne polecenie `python -m unittest discover -s tests -v` bezpośrednio w checkout repozytorium i potwierdzić również testy MCP. Lokalna symulacja nie zastępuje tego przebiegu.
 - [ ] Potwierdzić pełny raport i niezmienność projektu na kompletnej macierzy fixture; dopiero wtedy zamknąć AEF-002.
 
