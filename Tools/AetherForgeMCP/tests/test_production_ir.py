@@ -1,6 +1,7 @@
 import copy
 import json
 import random
+import re
 import unittest
 from pathlib import Path
 
@@ -245,6 +246,28 @@ class NarrativeIRModelTests(unittest.TestCase):
             NarrativeEdgeIR("edge-x", "start", "", "end", "in")
 
 class CanonicalSchemaTests(unittest.TestCase):
+    def test_published_asset_uri_pattern_matches_runtime_policy(self):
+        schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
+        schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        pattern = schema["$defs"]["AssetRef"]["properties"]["uri"]["pattern"]
+        accepted = (
+            "asset://characters/player.glb",
+            "https://example.test/player.glb",
+            "ipfs://bafybeix/model.glb",
+        )
+        rejected = (
+            "unity://asset/Assets/Player.prefab",
+            "HTTPS://example.test/player.glb",
+            "https://user:secret@example.test/player.glb",
+            "https://example.test/player.glb?token=secret",
+            "https://example.test/player.glb#fragment",
+            "asset://characters/café.glb",
+        )
+        for uri in accepted:
+            self.assertIsNotNone(re.fullmatch(pattern, uri), uri)
+        for uri in rejected:
+            self.assertIsNone(re.fullmatch(pattern, uri), uri)
+
     def test_published_schema_declares_runtime_collection_limits(self):
         schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
