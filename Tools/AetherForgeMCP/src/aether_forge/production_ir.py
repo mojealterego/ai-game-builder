@@ -1,0 +1,995 @@
+"""Versioned, engine-neutral Canonical Game Production IR."""
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+import math
+import re
+import unicodedata
+from collections import defaultdict, deque
+from typing import Any
+from urllib.parse import urlsplit
+
+from .domain import (
+    build_provenance_entry,
+    preflight_asset,
+    validate_android_profile,
+    validate_narrative_graph,
+    validate_world_sector,
+)
+
+CURRENT_SCHEMA_VERSION = "1.0.0"
+LEGACY_SCHEMA_VERSION = "0.9.0"
+SCHEMA_URI = "aether-forge://schemas/game-production-ir/1.0.0"
+MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
+MAX_JSON_DEPTH = 64
+MAX_JSON_NODES = 200_000
+MAX_COLLECTION_ITEMS = 50_000
+
+_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_MEDIA_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
+_COMPONENT_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
+_PARAMETER_TYPES = {"string", "integer", "number", "boolean", "object", "array", "json"}
+_PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", "object", "array", "json"}
+_GRAPH_KINDS = {"narrative", "logic", "data", "state"}
+_NODE_KINDS = {"start", "scene", "choice", "action", "condition", "event", "data", "flow_control", "ending"}
+_TASK_STATUSES = {"queued", "running", "succeeded", "failed", "cancelled"}
+_ENGINE_IDS = {"unity", "unreal", "godot"}
+
+ROOT_KEYS = {
+    "schema_version", "project", "worlds", "scenes", "entities", "components",
+    "asset_refs", "graphs", "build_profiles", "agent_tasks", "provenance",
+}
+
+ENGINE_MAPPING_CONTRACTS: dict[str, dict[str, Any]] = {
+    "unity": {
+        "contract_version": "1.0.0",
+        "mappings": {
+            "Project": "project manifest and settings",
+            "World": "world definition and scene collection",
+            "Scene": "Unity Scene asset",
+            "Entity": "GameObject",
+            "Component": "built-in Component or MonoBehaviour",
+            "AssetRef": "engine-neutral AssetRef resolved to AssetDatabase asset GUID",
+            "Graph": "versioned graph payload mapped by a dedicated Unity graph adapter",
+            "BuildProfile": "BuildTarget and PlayerSettings configuration",
+            "AgentTask": "allow-listed Unity Editor automation task",
+            "Provenance": "asset metadata sidecar",
+        },
+        "constraints": ["Do not execute imported project code during discovery.", "Preserve stable IR identifiers in adapter metadata."],
+    },
+    "unreal": {
+        "contract_version": "1.0.0",
+        "mappings": {
+            "Project": "project descriptor and configuration",
+            "World": "World Partition or world definition",
+            "Scene": "Level or Map",
+            "Entity": "Actor",
+            "Component": "ActorComponent",
+            "AssetRef": "engine-neutral AssetRef resolved to a Content Browser asset reference",
+            "Graph": "Blueprint or other versioned graph payload",
+            "BuildProfile": "target platform and build configuration",
+            "AgentTask": "allow-listed Editor Utility task",
+            "Provenance": "asset metadata record",
+        },
+        "constraints": ["Do not embed Unreal-specific object paths in canonical AssetRef URIs.", "Use versioned, allow-listed Blueprint mappings."],
+    },
+    "godot": {
+        "contract_version": "1.0.0",
+        "mappings": {
+            "Project": "project.godot settings and project manifest",
+            "World": "world definition and scene collection",
+            "Scene": "PackedScene",
+            "Entity": "Node",
+            "Component": "Node property set, attached script, or Resource",
+            "AssetRef": "engine-neutral AssetRef resolved to a Godot resource UID",
+            "Graph": "versioned Resource graph payload",
+            "BuildProfile": "export preset and feature configuration",
+            "AgentTask": "allow-listed Editor automation task",
+            "Provenance": "resource metadata record",
+        },
+        "constraints": ["Do not rely on unstable filesystem paths as resource identity.", "Preserve canonical identifiers alongside native resource UIDs."],
+    },
+}
+
+
+class IRValidationError(ValueError):
+    """Raised when an IR document cannot be safely serialized or migrated."""
+
+    def __init__(self, errors: list[dict[str, str]]) -> None:
+        self.errors = tuple(errors)
+        message = "; ".join(f"{item['path']}: {item['message']}" for item in errors)
+        super().__init__(message or "Invalid Game Production IR document.")
+
+
+class _DuplicateJsonKey(ValueError):
+    pass
+
+
+def _issue(errors: list[dict[str, str]], path: str, message: str, code: str = "invalid_value") -> None:
+    errors.append({"code": code, "path": path, "message": message})
+
+
+def _normalise_json(value: Any, *, path: str = "$", depth: int = 0, counter: list[int] | None = None) -> Any:
+    if counter is None:
+        counter = [0]
+    counter[0] += 1
+    if counter[0] > MAX_JSON_NODES:
+        raise ValueError(f"Document exceeds {MAX_JSON_NODES} JSON values.")
+    if depth > MAX_JSON_DEPTH:
+        raise ValueError(f"Document exceeds maximum JSON depth {MAX_JSON_DEPTH}.")
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        normalised = unicodedata.normalize("NFC", value)
+        normalised.encode("utf-8", errors="strict")
+        return normalised
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ValueError(f"Non-finite number at {path}.")
+        return 0.0 if value == 0.0 else value
+    if isinstance(value, list):
+        return [
+            _normalise_json(item, path=f"{path}[{index}]", depth=depth + 1, counter=counter)
+            for index, item in enumerate(value)
+        ]
+    if isinstance(value, dict):
+        result: dict[str, Any] = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"Object key at {path} must be a string.")
+            normalised_key = unicodedata.normalize("NFC", key)
+            normalised_key.encode("utf-8", errors="strict")
+            if normalised_key in result:
+                raise ValueError(f"Object keys collide after Unicode NFC normalisation at {path}.")
+            result[normalised_key] = _normalise_json(
+                item, path=f"{path}.{normalised_key}", depth=depth + 1, counter=counter
+            )
+        return result
+    raise ValueError(f"Unsupported JSON value {type(value).__name__} at {path}.")
+
+
+def canonical_json(document: Any, *, validate: bool = True) -> str:
+    """Return stable UTF-8 JSON with sorted keys, compact separators and NFC strings."""
+    if validate:
+        validation = validate_document(document)
+        if not validation["valid"]:
+            raise IRValidationError(validation["errors"])
+    normalised = _normalise_json(document)
+    encoded = json.dumps(
+        normalised,
+        ensure_ascii=False,
+        allow_nan=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    if len(encoded.encode("utf-8")) > MAX_DOCUMENT_BYTES:
+        raise ValueError(f"Canonical document exceeds {MAX_DOCUMENT_BYTES} bytes.")
+    return encoded
+
+
+def canonical_sha256(document: Any) -> str:
+    """Hash the validated canonical document using SHA-256."""
+    return hashlib.sha256(canonical_json(document).encode("utf-8")).hexdigest()
+
+
+def _reject_constant(value: str) -> None:
+    raise ValueError(f"Non-standard JSON numeric constant {value} is forbidden.")
+
+
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise _DuplicateJsonKey(f"Duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def parse_document_json(source: str) -> dict[str, Any]:
+    """Parse strict JSON, rejecting duplicate keys, non-finite numbers and oversized input."""
+    if not isinstance(source, str):
+        raise TypeError("JSON source must be a string.")
+    if len(source.encode("utf-8", errors="strict")) > MAX_DOCUMENT_BYTES:
+        raise ValueError(f"JSON input exceeds {MAX_DOCUMENT_BYTES} bytes.")
+    try:
+        value = json.loads(
+            source,
+            object_pairs_hook=_unique_object,
+            parse_constant=_reject_constant,
+        )
+    except (json.JSONDecodeError, RecursionError, _DuplicateJsonKey, ValueError) as exc:
+        raise ValueError(f"Invalid strict JSON: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValueError("Game Production IR root must be a JSON object.")
+    return value
+
+
+def migrate_document(document: Any) -> dict[str, Any]:
+    """Upgrade the supported legacy 0.9.0 shape to the current 1.0.0 schema."""
+    if not isinstance(document, dict):
+        raise IRValidationError([{"code": "invalid_root", "path": "$", "message": "IR root must be an object."}])
+    version = document.get("schema_version")
+    if version == CURRENT_SCHEMA_VERSION:
+        return copy.deepcopy(document)
+    if version != LEGACY_SCHEMA_VERSION:
+        raise IRValidationError([{
+            "code": "unsupported_schema_version",
+            "path": "$.schema_version",
+            "message": f"Supported versions are {LEGACY_SCHEMA_VERSION} and {CURRENT_SCHEMA_VERSION}; received {version!r}.",
+        }])
+
+    migrated = copy.deepcopy(document)
+    if "asset_refs" in migrated or "graphs" in migrated:
+        raise IRValidationError([{
+            "code": "ambiguous_legacy_document",
+            "path": "$",
+            "message": "Legacy 0.9.0 documents must use assets and narrative_graphs, not current field names.",
+        }])
+
+    migrated["asset_refs"] = migrated.pop("assets", [])
+    migrated["graphs"] = migrated.pop("narrative_graphs", [])
+    for scene in migrated.get("scenes", []):
+        if isinstance(scene, dict) and "graph_id" in scene:
+            legacy_graph_id = scene.pop("graph_id")
+            scene["graph_ids"] = [legacy_graph_id] if isinstance(legacy_graph_id, str) else list(legacy_graph_id)
+    for component in migrated.get("components", []):
+        if isinstance(component, dict):
+            component.setdefault("schema_version", "1.0.0")
+            component.setdefault("parameters", [])
+            component.setdefault("asset_ref_ids", [])
+    for graph in migrated.get("graphs", []):
+        if not isinstance(graph, dict):
+            continue
+        graph.setdefault("kind", "narrative")
+        nodes = graph.get("nodes", [])
+        start_nodes = []
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            node_kind = node.get("kind", "scene")
+            if node_kind == "start":
+                start_nodes.append(node.get("id"))
+                default_ports = [{"id": "out", "direction": "output", "data_type": "flow"}]
+            elif node_kind == "ending":
+                default_ports = [{"id": "in", "direction": "input", "data_type": "flow"}]
+            else:
+                default_ports = [
+                    {"id": "in", "direction": "input", "data_type": "flow"},
+                    {"id": "out", "direction": "output", "data_type": "flow"},
+                ]
+            node.setdefault("ports", default_ports)
+            node.setdefault("asset_ref_ids", [])
+            node.setdefault("config", {})
+        if graph.get("start_node_id") is None and len(start_nodes) == 1:
+            graph["start_node_id"] = start_nodes[0]
+        for index, edge in enumerate(graph.get("edges", [])):
+            if not isinstance(edge, dict):
+                continue
+            edge.setdefault("id", f"{graph.get('id', 'graph')}:edge:{index}")
+            if "source" in edge:
+                edge["source_node_id"] = edge.pop("source")
+            if "target" in edge:
+                edge["target_node_id"] = edge.pop("target")
+            edge.setdefault("source_port_id", "out")
+            edge.setdefault("target_port_id", "in")
+        graph.setdefault("edges", [])
+    migrated["schema_version"] = CURRENT_SCHEMA_VERSION
+    return migrated
+
+
+def _check_json_tree(document: Any, errors: list[dict[str, str]]) -> bool:
+    try:
+        normalised = _normalise_json(document)
+        encoded = json.dumps(normalised, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":"))
+        if len(encoded.encode("utf-8")) > MAX_DOCUMENT_BYTES:
+            _issue(errors, "$", f"IR document exceeds {MAX_DOCUMENT_BYTES} bytes.", "document_too_large")
+            return False
+        return True
+    except (TypeError, ValueError, RecursionError, UnicodeError) as exc:
+        _issue(errors, "$", str(exc), "invalid_json_value")
+        return False
+
+
+def _check_object(
+    value: Any,
+    path: str,
+    required: set[str],
+    allowed: set[str],
+    errors: list[dict[str, str]],
+) -> bool:
+    if not isinstance(value, dict):
+        _issue(errors, path, "Expected an object.", "type_error")
+        return False
+    for field in sorted(required - value.keys()):
+        _issue(errors, f"{path}.{field}", "Required field is missing.", "missing_field")
+    for field in sorted(value.keys() - allowed):
+        _issue(errors, f"{path}.{field}", "Field is not part of this schema version.", "unknown_field")
+    return True
+
+
+def _check_id(value: Any, path: str, errors: list[dict[str, str]]) -> bool:
+    if not isinstance(value, str) or _ID_RE.fullmatch(value) is None:
+        _issue(errors, path, "Identifier must match [A-Za-z0-9][A-Za-z0-9._:-]{0,127}.", "invalid_identifier")
+        return False
+    return True
+
+
+def _check_text(value: Any, path: str, errors: list[dict[str, str]], *, max_length: int = 512) -> bool:
+    if not isinstance(value, str) or not value.strip() or len(value) > max_length:
+        _issue(errors, path, f"Expected non-empty text of at most {max_length} characters.", "invalid_text")
+        return False
+    return True
+
+
+def _check_id_list(value: Any, path: str, errors: list[dict[str, str]]) -> list[str]:
+    if not isinstance(value, list) or len(value) > MAX_COLLECTION_ITEMS:
+        _issue(errors, path, f"Expected an array of at most {MAX_COLLECTION_ITEMS} identifiers.", "type_error")
+        return []
+    result: list[str] = []
+    seen: set[str] = set()
+    for index, item in enumerate(value):
+        if _check_id(item, f"{path}[{index}]", errors):
+            if item in seen:
+                _issue(errors, f"{path}[{index}]", f"Duplicate identifier {item!r}.", "duplicate_reference")
+            else:
+                seen.add(item)
+                result.append(item)
+    return result
+
+
+def _records(
+    document: dict[str, Any],
+    name: str,
+    errors: list[dict[str, str]],
+    global_ids: dict[str, str],
+) -> dict[str, dict[str, Any]]:
+    raw = document.get(name)
+    if not isinstance(raw, list) or len(raw) > MAX_COLLECTION_ITEMS:
+        _issue(errors, f"$.{name}", f"Expected an array of at most {MAX_COLLECTION_ITEMS} records.", "type_error")
+        return {}
+    result: dict[str, dict[str, Any]] = {}
+    for index, record in enumerate(raw):
+        path = f"$.{name}[{index}]"
+        if not isinstance(record, dict):
+            _issue(errors, path, "Expected an object.", "type_error")
+            continue
+        record_id = record.get("id")
+        if not _check_id(record_id, f"{path}.id", errors):
+            continue
+        if record_id in global_ids:
+            _issue(errors, f"{path}.id", f"Identifier {record_id!r} already belongs to {global_ids[record_id]}.", "duplicate_identifier")
+            continue
+        global_ids[record_id] = path
+        result[record_id] = record
+    return result
+
+
+def _check_reference(
+    value: Any,
+    target: dict[str, Any],
+    path: str,
+    errors: list[dict[str, str]],
+) -> bool:
+    if not isinstance(value, str) or value not in target:
+        _issue(errors, path, f"Reference {value!r} does not resolve.", "unresolved_reference")
+        return False
+    return True
+
+
+def _check_reciprocal(
+    owner_id: str,
+    references: list[str],
+    target_records: dict[str, dict[str, Any]],
+    target_field: str,
+    path: str,
+    errors: list[dict[str, str]],
+) -> None:
+    for index, target_id in enumerate(references):
+        target = target_records.get(target_id)
+        if target is not None and target.get(target_field) != owner_id:
+            _issue(
+                errors,
+                f"{path}[{index}]",
+                f"Reference {target_id!r} is not reciprocal through {target_field}.",
+                "relationship_mismatch",
+            )
+
+
+def _parameter_value_matches(parameter_type: str, value: Any) -> bool:
+    if parameter_type == "string":
+        return isinstance(value, str)
+    if parameter_type == "integer":
+        return isinstance(value, int) and not isinstance(value, bool)
+    if parameter_type == "number":
+        return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
+    if parameter_type == "boolean":
+        return isinstance(value, bool)
+    if parameter_type == "object":
+        return isinstance(value, dict)
+    if parameter_type == "array":
+        return isinstance(value, list)
+    if parameter_type == "json":
+        return True
+    return False
+
+
+def _validate_parameters(component: dict[str, Any], path: str, errors: list[dict[str, str]]) -> None:
+    parameters = component.get("parameters", [])
+    if not isinstance(parameters, list):
+        _issue(errors, f"{path}.parameters", "Expected an array.", "type_error")
+        return
+    names: set[str] = set()
+    for index, parameter in enumerate(parameters):
+        parameter_path = f"{path}.parameters[{index}]"
+        if not _check_object(parameter, parameter_path, {"name", "type", "value"}, {"name", "type", "value"}, errors):
+            continue
+        name = parameter.get("name")
+        parameter_type = parameter.get("type")
+        if not _check_text(name, f"{parameter_path}.name", errors, max_length=128):
+            continue
+        if name in names:
+            _issue(errors, f"{parameter_path}.name", f"Duplicate parameter {name!r}.", "duplicate_parameter")
+        names.add(name)
+        if parameter_type not in _PARAMETER_TYPES:
+            _issue(errors, f"{parameter_path}.type", f"Unsupported parameter type {parameter_type!r}.", "unsupported_type")
+        elif "value" in parameter and not _parameter_value_matches(parameter_type, parameter["value"]):
+            _issue(errors, f"{parameter_path}.value", f"Value does not match declared type {parameter_type!r}.", "type_mismatch")
+
+
+def _port_type_compatible(source_type: str, target_type: str) -> bool:
+    if source_type == target_type:
+        return True
+    if source_type == "integer" and target_type == "number":
+        return True
+    if target_type == "any" and source_type != "flow":
+        return True
+    return False
+
+
+def _find_graph_cycles(node_ids: list[str], adjacency: dict[str, set[str]]) -> list[list[str]]:
+    indegree = {node_id: 0 for node_id in node_ids}
+    for targets in adjacency.values():
+        for target in targets:
+            indegree[target] += 1
+    queue = deque(sorted(node_id for node_id, degree in indegree.items() if degree == 0))
+    visited: list[str] = []
+    while queue:
+        node_id = queue.popleft()
+        visited.append(node_id)
+        for target in sorted(adjacency[node_id]):
+            indegree[target] -= 1
+            if indegree[target] == 0:
+                queue.append(target)
+    cyclic = sorted(node_id for node_id, degree in indegree.items() if degree > 0)
+    return [cyclic] if cyclic else []
+
+
+def _validate_graph(
+    graph: dict[str, Any],
+    path: str,
+    component_records: dict[str, dict[str, Any]],
+    asset_records: dict[str, dict[str, Any]],
+    errors: list[dict[str, str]],
+) -> None:
+    _check_object(
+        graph,
+        path,
+        {"id", "scene_id", "kind", "nodes", "edges"},
+        {"id", "scene_id", "kind", "start_node_id", "nodes", "edges", "metadata"},
+        errors,
+    )
+    kind = graph.get("kind")
+    if kind not in _GRAPH_KINDS:
+        _issue(errors, f"{path}.kind", f"Unsupported graph kind {kind!r}.", "unsupported_type")
+    nodes_raw = graph.get("nodes")
+    edges_raw = graph.get("edges")
+    if not isinstance(nodes_raw, list) or len(nodes_raw) > MAX_COLLECTION_ITEMS:
+        _issue(errors, f"{path}.nodes", "Expected a bounded array of graph nodes.", "type_error")
+        nodes_raw = []
+    if not isinstance(edges_raw, list) or len(edges_raw) > MAX_COLLECTION_ITEMS:
+        _issue(errors, f"{path}.edges", "Expected a bounded array of graph edges.", "type_error")
+        edges_raw = []
+
+    nodes: dict[str, dict[str, Any]] = {}
+    adjacency: dict[str, set[str]] = {}
+    node_order: list[str] = []
+    for index, node in enumerate(nodes_raw):
+        node_path = f"{path}.nodes[{index}]"
+        if not isinstance(node, dict):
+            _issue(errors, node_path, "Expected an object.", "type_error")
+            continue
+        _check_object(
+            node,
+            node_path,
+            {"id", "kind", "ports"},
+            {"id", "kind", "ports", "component_id", "asset_ref_ids", "config"},
+            errors,
+        )
+        node_id = node.get("id")
+        if not _check_id(node_id, f"{node_path}.id", errors):
+            continue
+        if node_id in nodes:
+            _issue(errors, f"{node_path}.id", f"Duplicate node identifier {node_id!r}.", "duplicate_identifier")
+            continue
+        node_kind = node.get("kind")
+        if node_kind not in _NODE_KINDS:
+            _issue(errors, f"{node_path}.kind", f"Unsupported node kind {node_kind!r}.", "unsupported_type")
+        nodes[node_id] = node
+        adjacency[node_id] = set()
+        node_order.append(node_id)
+
+        component_id = node.get("component_id")
+        if component_id is not None:
+            _check_reference(component_id, component_records, f"{node_path}.component_id", errors)
+        for ref_index, asset_id in enumerate(_check_id_list(node.get("asset_ref_ids", []), f"{node_path}.asset_ref_ids", errors)):
+            _check_reference(asset_id, asset_records, f"{node_path}.asset_ref_ids[{ref_index}]", errors)
+
+        config = node.get("config", {})
+        if not isinstance(config, dict):
+            _issue(errors, f"{node_path}.config", "Node config must be an object.", "type_error")
+
+        ports_raw = node.get("ports")
+        if not isinstance(ports_raw, list):
+            _issue(errors, f"{node_path}.ports", "Ports must be an array.", "type_error")
+            continue
+        port_map: dict[str, dict[str, Any]] = {}
+        for port_index, port in enumerate(ports_raw):
+            port_path = f"{node_path}.ports[{port_index}]"
+            if not isinstance(port, dict):
+                _issue(errors, port_path, "Expected an object.", "type_error")
+                continue
+            _check_object(port, port_path, {"id", "direction", "data_type"}, {"id", "direction", "data_type", "required"}, errors)
+            port_id = port.get("id")
+            if not _check_id(port_id, f"{port_path}.id", errors):
+                continue
+            if port_id in port_map:
+                _issue(errors, f"{port_path}.id", f"Duplicate port identifier {port_id!r} in node.", "duplicate_identifier")
+                continue
+            direction = port.get("direction")
+            data_type = port.get("data_type")
+            if direction not in {"input", "output"}:
+                _issue(errors, f"{port_path}.direction", "Port direction must be input or output.", "invalid_port")
+            if data_type not in _PORT_TYPES:
+                _issue(errors, f"{port_path}.data_type", f"Unsupported port data type {data_type!r}.", "unsupported_type")
+            if "required" in port and not isinstance(port["required"], bool):
+                _issue(errors, f"{port_path}.required", "required must be boolean.", "type_error")
+            port_map[port_id] = port
+        node["_validated_ports"] = port_map
+
+    indegree = {node_id: 0 for node_id in node_order}
+    connected_inputs: dict[tuple[str, str], int] = defaultdict(int)
+    edge_ids: set[str] = set()
+    for index, edge in enumerate(edges_raw):
+        edge_path = f"{path}.edges[{index}]"
+        if not isinstance(edge, dict):
+            _issue(errors, edge_path, "Expected an object.", "type_error")
+            continue
+        _check_object(
+            edge,
+            edge_path,
+            {"id", "source_node_id", "source_port_id", "target_node_id", "target_port_id"},
+            {"id", "source_node_id", "source_port_id", "target_node_id", "target_port_id"},
+            errors,
+        )
+        edge_id = edge.get("id")
+        if not _check_id(edge_id, f"{edge_path}.id", errors):
+            continue
+        if edge_id in edge_ids:
+            _issue(errors, f"{edge_path}.id", f"Duplicate edge identifier {edge_id!r}.", "duplicate_identifier")
+            continue
+        edge_ids.add(edge_id)
+        source_id = edge.get("source_node_id")
+        target_id = edge.get("target_node_id")
+        source = nodes.get(source_id) if isinstance(source_id, str) else None
+        target = nodes.get(target_id) if isinstance(target_id, str) else None
+        if source is None:
+            _issue(errors, f"{edge_path}.source_node_id", "Source node does not resolve.", "unresolved_reference")
+        if target is None:
+            _issue(errors, f"{edge_path}.target_node_id", "Target node does not resolve.", "unresolved_reference")
+        if source is None or target is None:
+            continue
+        source_port_id = edge.get("source_port_id")
+        target_port_id = edge.get("target_port_id")
+        source_port = source.get("_validated_ports", {}).get(source_port_id)
+        target_port = target.get("_validated_ports", {}).get(target_port_id)
+        if source_port is None:
+            _issue(errors, f"{edge_path}.source_port_id", "Source output port does not resolve.", "unresolved_reference")
+        elif source_port.get("direction") != "output":
+            _issue(errors, f"{edge_path}.source_port_id", "Edge source port must have output direction.", "invalid_port")
+        if target_port is None:
+            _issue(errors, f"{edge_path}.target_port_id", "Target input port does not resolve.", "unresolved_reference")
+        elif target_port.get("direction") != "input":
+            _issue(errors, f"{edge_path}.target_port_id", "Edge target port must have input direction.", "invalid_port")
+        if source_port is not None and target_port is not None:
+            source_type = source_port.get("data_type")
+            target_type = target_port.get("data_type")
+            if source_type in _PORT_TYPES and target_type in _PORT_TYPES and not _port_type_compatible(source_type, target_type):
+                _issue(errors, edge_path, f"Incompatible port types: {source_type!r} -> {target_type!r}.", "type_mismatch")
+            connected_inputs[(target_id, target_port_id)] += 1
+            if connected_inputs[(target_id, target_port_id)] > 1:
+                _issue(errors, edge_path, "An input port may have at most one incoming edge.", "port_cardinality")
+        adjacency[source_id].add(target_id)
+        indegree[target_id] += 1
+
+    for node_id, node in nodes.items():
+        for port_id, port in node.get("_validated_ports", {}).items():
+            if port.get("direction") == "input" and port.get("required", False):
+                if connected_inputs[(node_id, port_id)] == 0:
+                    _issue(errors, f"{path}.nodes[{node_id}].ports[{port_id}]", "Required input port is not connected.", "unconnected_port")
+
+    cycles = _find_graph_cycles(node_order, adjacency)
+    if cycles:
+        _issue(errors, f"{path}.edges", f"Directed cycle detected through nodes: {', '.join(cycles[0])}.", "graph_cycle")
+
+    start_node_id = graph.get("start_node_id")
+    starts = sorted(node_id for node_id, node in nodes.items() if node.get("kind") == "start")
+    endings = sorted(node_id for node_id, node in nodes.items() if node.get("kind") == "ending")
+    if kind == "narrative":
+        if len(starts) != 1:
+            _issue(errors, f"{path}.nodes", "Narrative graph must contain exactly one start node.", "invalid_graph_start")
+        if not endings:
+            _issue(errors, f"{path}.nodes", "Narrative graph must contain at least one ending node.", "missing_graph_ending")
+        if starts and start_node_id != starts[0]:
+            _issue(errors, f"{path}.start_node_id", "start_node_id must equal the unique start node identifier.", "invalid_graph_start")
+    if start_node_id is not None:
+        if start_node_id not in nodes:
+            _issue(errors, f"{path}.start_node_id", "Start node reference does not resolve.", "unresolved_reference")
+        else:
+            reachable: set[str] = set()
+            pending = deque([start_node_id])
+            while pending:
+                current = pending.popleft()
+                if current in reachable:
+                    continue
+                reachable.add(current)
+                pending.extend(sorted(adjacency[current] - reachable))
+            unreachable = sorted(set(nodes) - reachable)
+            if unreachable:
+                _issue(errors, f"{path}.nodes", f"Unreachable graph nodes: {', '.join(unreachable)}.", "unreachable_state")
+            if kind == "narrative":
+                dead_ends = sorted(
+                    node_id for node_id in reachable
+                    if nodes[node_id].get("kind") != "ending" and not adjacency[node_id]
+                )
+                if dead_ends:
+                    _issue(errors, f"{path}.nodes", f"Narrative dead ends: {', '.join(dead_ends)}.", "dead_end")
+    elif kind == "narrative":
+        _issue(errors, f"{path}.start_node_id", "Narrative graph requires start_node_id.", "missing_field")
+
+
+def _validate_task_dependencies(tasks: dict[str, dict[str, Any]], errors: list[dict[str, str]]) -> None:
+    adjacency: dict[str, set[str]] = {task_id: set() for task_id in tasks}
+    for task_id, task in tasks.items():
+        depends_on = _check_id_list(task.get("depends_on", []), f"$.agent_tasks[{task_id}].depends_on", errors)
+        for index, dependency_id in enumerate(depends_on):
+            if dependency_id not in tasks:
+                _issue(errors, f"$.agent_tasks[{task_id}].depends_on[{index}]", "Agent task dependency does not resolve.", "unresolved_reference")
+            elif dependency_id == task_id:
+                _issue(errors, f"$.agent_tasks[{task_id}].depends_on[{index}]", "A task cannot depend on itself.", "dependency_cycle")
+            else:
+                adjacency[dependency_id].add(task_id)
+    cycles = _find_graph_cycles(sorted(tasks), adjacency)
+    if cycles:
+        _issue(errors, "$.agent_tasks", f"Agent task dependency cycle detected: {', '.join(cycles[0])}.", "dependency_cycle")
+
+
+def validate_document(document: Any) -> dict[str, Any]:
+    """Validate schema, references, graph structure, types and relationship invariants."""
+    errors: list[dict[str, str]] = []
+    if not isinstance(document, dict):
+        _issue(errors, "$", "IR root must be an object.", "type_error")
+        return {"valid": False, "errors": errors, "schema_version": None}
+    if not _check_json_tree(document, errors):
+        return {"valid": False, "errors": errors, "schema_version": document.get("schema_version")}
+
+    _check_object(document, "$", ROOT_KEYS, ROOT_KEYS, errors)
+    version = document.get("schema_version")
+    if version != CURRENT_SCHEMA_VERSION:
+        _issue(errors, "$.schema_version", f"Expected schema version {CURRENT_SCHEMA_VERSION!r}.", "unsupported_schema_version")
+
+    project = document.get("project")
+    if _check_object(project, "$.project", {"id", "name"}, {"id", "name", "description", "tags", "metadata"}, errors):
+        project_id = project.get("id")
+        _check_id(project_id, "$.project.id", errors)
+        _check_text(project.get("name"), "$.project.name", errors, max_length=256)
+        if "description" in project and not isinstance(project["description"], str):
+            _issue(errors, "$.project.description", "description must be text.", "type_error")
+        if "tags" in project:
+            tags = project["tags"]
+            if not isinstance(tags, list) or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
+                _issue(errors, "$.project.tags", "tags must be an array of non-empty strings.", "type_error")
+        if "metadata" in project and not isinstance(project["metadata"], dict):
+            _issue(errors, "$.project.metadata", "metadata must be an object.", "type_error")
+    else:
+        project_id = None
+
+    global_ids: dict[str, str] = {}
+    if isinstance(project_id, str) and _ID_RE.fullmatch(project_id):
+        global_ids[project_id] = "$.project.id"
+
+    worlds = _records(document, "worlds", errors, global_ids)
+    scenes = _records(document, "scenes", errors, global_ids)
+    entities = _records(document, "entities", errors, global_ids)
+    components = _records(document, "components", errors, global_ids)
+    assets = _records(document, "asset_refs", errors, global_ids)
+    graphs = _records(document, "graphs", errors, global_ids)
+    build_profiles = _records(document, "build_profiles", errors, global_ids)
+    agent_tasks = _records(document, "agent_tasks", errors, global_ids)
+    provenance = _records(document, "provenance", errors, global_ids)
+
+    for name, records in (("worlds", worlds), ("scenes", scenes), ("entities", entities), ("components", components),
+                          ("asset_refs", assets), ("graphs", graphs), ("build_profiles", build_profiles),
+                          ("agent_tasks", agent_tasks), ("provenance", provenance)):
+        for record_id, record in records.items():
+            path = f"$.{name}[{record_id}]"
+            if name == "worlds":
+                _check_object(record, path, {"id", "project_id", "name", "scene_ids"}, {"id", "project_id", "name", "scene_ids", "settings", "sector_budget"}, errors)
+                _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
+                _check_text(record.get("name"), f"{path}.name", errors, max_length=256)
+                scene_ids = _check_id_list(record.get("scene_ids"), f"{path}.scene_ids", errors)
+                _check_reciprocal(record_id, scene_ids, scenes, "world_id", f"{path}.scene_ids", errors)
+                if "settings" in record and not isinstance(record["settings"], dict):
+                    _issue(errors, f"{path}.settings", "settings must be an object.", "type_error")
+            elif name == "scenes":
+                _check_object(record, path, {"id", "world_id", "name", "entity_ids", "graph_ids"}, {"id", "world_id", "name", "entity_ids", "graph_ids", "metadata"}, errors)
+                _check_reference(record.get("world_id"), worlds, f"{path}.world_id", errors)
+                _check_text(record.get("name"), f"{path}.name", errors, max_length=256)
+                entity_ids = _check_id_list(record.get("entity_ids"), f"{path}.entity_ids", errors)
+                graph_ids = _check_id_list(record.get("graph_ids"), f"{path}.graph_ids", errors)
+                _check_reciprocal(record_id, entity_ids, entities, "scene_id", f"{path}.entity_ids", errors)
+                _check_reciprocal(record_id, graph_ids, graphs, "scene_id", f"{path}.graph_ids", errors)
+                if "metadata" in record and not isinstance(record["metadata"], dict):
+                    _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
+            elif name == "entities":
+                _check_object(record, path, {"id", "scene_id", "name", "component_ids"}, {"id", "scene_id", "name", "component_ids", "asset_ref_ids", "metadata"}, errors)
+                _check_reference(record.get("scene_id"), scenes, f"{path}.scene_id", errors)
+                _check_text(record.get("name"), f"{path}.name", errors, max_length=256)
+                component_ids = _check_id_list(record.get("component_ids"), f"{path}.component_ids", errors)
+                asset_ids = _check_id_list(record.get("asset_ref_ids", []), f"{path}.asset_ref_ids", errors)
+                _check_reciprocal(record_id, component_ids, components, "entity_id", f"{path}.component_ids", errors)
+                for index, asset_id in enumerate(asset_ids):
+                    _check_reference(asset_id, assets, f"{path}.asset_ref_ids[{index}]", errors)
+                if "metadata" in record and not isinstance(record["metadata"], dict):
+                    _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
+            elif name == "components":
+                _check_object(record, path, {"id", "entity_id", "type", "schema_version", "parameters"}, {"id", "entity_id", "type", "schema_version", "parameters", "asset_ref_ids", "metadata"}, errors)
+                _check_reference(record.get("entity_id"), entities, f"{path}.entity_id", errors)
+                _check_text(record.get("type"), f"{path}.type", errors, max_length=128)
+                if not isinstance(record.get("schema_version"), str) or _COMPONENT_VERSION_RE.fullmatch(record.get("schema_version", "")) is None:
+                    _issue(errors, f"{path}.schema_version", "Component schema_version must be a semantic numeric version.", "invalid_version")
+                _validate_parameters(record, path, errors)
+                asset_ids = _check_id_list(record.get("asset_ref_ids", []), f"{path}.asset_ref_ids", errors)
+                for index, asset_id in enumerate(asset_ids):
+                    _check_reference(asset_id, assets, f"{path}.asset_ref_ids[{index}]", errors)
+                if "metadata" in record and not isinstance(record["metadata"], dict):
+                    _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
+            elif name == "asset_refs":
+                _check_object(record, path, {"id", "uri", "media_type", "content_sha256", "license"}, {"id", "uri", "media_type", "content_sha256", "license", "metadata", "preflight"}, errors)
+                uri = record.get("uri")
+                if not isinstance(uri, str):
+                    _issue(errors, f"{path}.uri", "AssetRef uri must be text.", "type_error")
+                else:
+                    try:
+                        scheme = urlsplit(uri).scheme.lower()
+                    except ValueError:
+                        scheme = ""
+                    if scheme not in {"asset", "https", "ipfs"}:
+                        _issue(errors, f"{path}.uri", "Canonical AssetRef URI must use asset://, https:// or ipfs://, not an engine-specific address.", "engine_coupling")
+                if not isinstance(record.get("media_type"), str) or _MEDIA_TYPE_RE.fullmatch(record.get("media_type", "").lower()) is None:
+                    _issue(errors, f"{path}.media_type", "media_type must be a valid type/subtype media type.", "invalid_media_type")
+                if not isinstance(record.get("content_sha256"), str) or _SHA256_RE.fullmatch(record.get("content_sha256", "")) is None:
+                    _issue(errors, f"{path}.content_sha256", "content_sha256 must be a lowercase SHA-256 hex digest.", "invalid_hash")
+                _check_text(record.get("license"), f"{path}.license", errors, max_length=256)
+                if "metadata" in record and not isinstance(record["metadata"], dict):
+                    _issue(errors, f"{path}.metadata", "metadata must be an object.", "type_error")
+                if "preflight" in record and not isinstance(record["preflight"], dict):
+                    _issue(errors, f"{path}.preflight", "preflight must be an object.", "type_error")
+            elif name == "graphs":
+                _check_graph_dummy = None
+                _validate_graph(record, path, components, assets, errors)
+            elif name == "build_profiles":
+                _check_object(record, path, {"id", "project_id", "engine", "target_platform", "settings"}, {"id", "project_id", "engine", "target_platform", "settings", "android_performance"}, errors)
+                _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
+                if record.get("engine") not in _ENGINE_IDS:
+                    _issue(errors, f"{path}.engine", f"Unsupported engine {record.get('engine')!r}.", "unsupported_engine")
+                _check_text(record.get("target_platform"), f"{path}.target_platform", errors, max_length=128)
+                if not isinstance(record.get("settings"), dict):
+                    _issue(errors, f"{path}.settings", "settings must be an object.", "type_error")
+                if "android_performance" in record and not isinstance(record["android_performance"], dict):
+                    _issue(errors, f"{path}.android_performance", "android_performance must be an object.", "type_error")
+            elif name == "agent_tasks":
+                _check_object(record, path, {"id", "project_id", "task_type", "status", "input", "depends_on"}, {"id", "project_id", "task_type", "status", "input", "output", "depends_on", "idempotency_key"}, errors)
+                _check_reference(record.get("project_id"), {"project": {"id": project_id}} if project_id else {}, f"{path}.project_id", errors)
+                _check_text(record.get("task_type"), f"{path}.task_type", errors, max_length=128)
+                if record.get("status") not in _TASK_STATUSES:
+                    _issue(errors, f"{path}.status", f"Unsupported task status {record.get('status')!r}.", "unsupported_status")
+                if not isinstance(record.get("input"), dict):
+                    _issue(errors, f"{path}.input", "input must be an object.", "type_error")
+                if "output" in record and not isinstance(record["output"], dict):
+                    _issue(errors, f"{path}.output", "output must be an object.", "type_error")
+                if record.get("status") == "succeeded" and not isinstance(record.get("output"), dict):
+                    _issue(errors, f"{path}.output", "A succeeded task must contain an output object.", "missing_field")
+                if "idempotency_key" in record:
+                    _check_text(record["idempotency_key"], f"{path}.idempotency_key", errors, max_length=256)
+            elif name == "provenance":
+                _check_object(record, path, {"id", "asset_ref_id", "source", "license", "author", "content_sha256"}, {"id", "asset_ref_id", "source", "license", "author", "content_sha256", "tool", "prompt", "human_modifications"}, errors)
+                _check_reference(record.get("asset_ref_id"), assets, f"{path}.asset_ref_id", errors)
+                for field in ("source", "license", "author"):
+                    _check_text(record.get(field), f"{path}.{field}", errors, max_length=1024)
+                if not isinstance(record.get("content_sha256"), str) or _SHA256_RE.fullmatch(record.get("content_sha256", "")) is None:
+                    _issue(errors, f"{path}.content_sha256", "content_sha256 must be a lowercase SHA-256 hex digest.", "invalid_hash")
+                if "tool" in record and not isinstance(record["tool"], str):
+                    _issue(errors, f"{path}.tool", "tool must be text.", "type_error")
+                if "prompt" in record and not isinstance(record["prompt"], str):
+                    _issue(errors, f"{path}.prompt", "prompt must be text.", "type_error")
+                if "human_modifications" in record and (
+                    not isinstance(record["human_modifications"], list)
+                    or any(not isinstance(value, str) for value in record["human_modifications"])
+                ):
+                    _issue(errors, f"{path}.human_modifications", "human_modifications must be an array of strings.", "type_error")
+
+    for world_id, world in worlds.items():
+        for scene_id in _check_id_list(world.get("scene_ids"), f"$.worlds[{world_id}].scene_ids", errors):
+            _check_reference(scene_id, scenes, f"$.worlds[{world_id}].scene_ids", errors)
+        if "sector_budget" in world and not isinstance(world["sector_budget"], dict):
+            _issue(errors, f"$.worlds[{world_id}].sector_budget", "sector_budget must be an object.", "type_error")
+    for scene_id, scene in scenes.items():
+        for entity_id in _check_id_list(scene.get("entity_ids"), f"$.scenes[{scene_id}].entity_ids", errors):
+            _check_reference(entity_id, entities, f"$.scenes[{scene_id}].entity_ids", errors)
+        for graph_id in _check_id_list(scene.get("graph_ids"), f"$.scenes[{scene_id}].graph_ids", errors):
+            _check_reference(graph_id, graphs, f"$.scenes[{scene_id}].graph_ids", errors)
+    for entity_id, entity in entities.items():
+        for component_id in _check_id_list(entity.get("component_ids"), f"$.entities[{entity_id}].component_ids", errors):
+            _check_reference(component_id, components, f"$.entities[{entity_id}].component_ids", errors)
+    for graph_id, graph in graphs.items():
+        _check_reference(graph.get("scene_id"), scenes, f"$.graphs[{graph_id}].scene_id", errors)
+    for task_id, task in agent_tasks.items():
+        if task.get("status") not in _TASK_STATUSES:
+            continue
+    _validate_task_dependencies(agent_tasks, errors)
+
+    return {
+        "valid": not errors,
+        "errors": errors,
+        "schema_version": version,
+        "record_counts": {
+            "worlds": len(worlds), "scenes": len(scenes), "entities": len(entities),
+            "components": len(components), "asset_refs": len(assets), "graphs": len(graphs),
+            "build_profiles": len(build_profiles), "agent_tasks": len(agent_tasks),
+            "provenance": len(provenance),
+        },
+    }
+
+
+def serialize_document(document: Any) -> str:
+    """Validate then serialize a canonical current-version IR document."""
+    return canonical_json(document, validate=True)
+
+
+def deserialize_document(source: str) -> dict[str, Any]:
+    """Parse, migrate a supported legacy version and validate a document."""
+    parsed = parse_document_json(source)
+    migrated = migrate_document(parsed)
+    result = validate_document(migrated)
+    if not result["valid"]:
+        raise IRValidationError(result["errors"])
+    return migrated
+
+
+def export_aef001_validation_payloads(document: Any) -> dict[str, list[dict[str, Any]]]:
+    """Project canonical IR records into payloads accepted by the AEF-001 validators."""
+    validation = validate_document(document)
+    if not validation["valid"]:
+        raise IRValidationError(validation["errors"])
+
+    narrative_graphs: list[dict[str, Any]] = []
+    for graph in document["graphs"]:
+        if graph["kind"] != "narrative":
+            continue
+        narrative_graphs.append({
+            "start_node": graph["start_node_id"],
+            "nodes": [{"id": node["id"], "kind": node["kind"]} for node in graph["nodes"]],
+            "edges": [
+                {"source": edge["source_node_id"], "target": edge["target_node_id"]}
+                for edge in graph["edges"]
+            ],
+        })
+
+    world_sectors = []
+    for world in document["worlds"]:
+        if "sector_budget" in world:
+            payload = copy.deepcopy(world["sector_budget"])
+            payload.setdefault("sector_id", world["id"])
+            world_sectors.append(payload)
+
+    android_profiles = []
+    for profile in document["build_profiles"]:
+        if "android_performance" in profile:
+            payload = copy.deepcopy(profile["android_performance"])
+            payload.setdefault("profile_id", profile["id"])
+            android_profiles.append(payload)
+
+    asset_preflights = []
+    for asset in document["asset_refs"]:
+        if "preflight" in asset:
+            payload = copy.deepcopy(asset["preflight"])
+            payload.setdefault("asset_id", asset["id"])
+            asset_preflights.append(payload)
+
+    provenance_entries = []
+    for entry in document["provenance"]:
+        provenance_entries.append({
+            "asset_id": entry["asset_ref_id"],
+            "source": entry["source"],
+            "license": entry["license"],
+            "author": entry["author"],
+            "content_sha256": entry["content_sha256"],
+            "tool": entry.get("tool", "manual"),
+            "prompt": entry.get("prompt", ""),
+            "human_modifications": copy.deepcopy(entry.get("human_modifications", [])),
+        })
+
+    return {
+        "narrative_graphs": narrative_graphs,
+        "world_sectors": world_sectors,
+        "android_profiles": android_profiles,
+        "asset_preflights": asset_preflights,
+        "provenance_entries": provenance_entries,
+    }
+
+
+def validate_aef001_compatibility(document: Any) -> dict[str, Any]:
+    """Run the existing AEF-001 validators over compatible canonical IR records."""
+    payloads = export_aef001_validation_payloads(document)
+    results = {
+        "narrative_graphs": [validate_narrative_graph(item) for item in payloads["narrative_graphs"]],
+        "world_sectors": [validate_world_sector(item) for item in payloads["world_sectors"]],
+        "android_profiles": [validate_android_profile(item) for item in payloads["android_profiles"]],
+        "asset_preflights": [preflight_asset(item) for item in payloads["asset_preflights"]],
+        "provenance_entries": [build_provenance_entry(item) for item in payloads["provenance_entries"]],
+    }
+    errors = [
+        {"section": section, "index": index, "errors": result.get("errors", [])}
+        for section, items in results.items()
+        for index, result in enumerate(items)
+        if not result.get("valid", False)
+    ]
+    return {"valid": not errors, "errors": errors, "results": results}
+
+
+def get_engine_mapping_contract(engine: str) -> dict[str, Any]:
+    """Return a copy of the documented IR-to-engine mapping contract."""
+    if engine not in ENGINE_MAPPING_CONTRACTS:
+        raise ValueError(f"Unsupported engine {engine!r}; expected unity, unreal or godot.")
+    return copy.deepcopy({"engine": engine, **ENGINE_MAPPING_CONTRACTS[engine]})
+
+
+def build_engine_export_plan(document: Any, engine: str) -> dict[str, Any]:
+    """Build a deterministic mapping manifest; it does not mutate or execute an engine project."""
+    validation = validate_document(document)
+    if not validation["valid"]:
+        raise IRValidationError(validation["errors"])
+    contract = get_engine_mapping_contract(engine)
+    return {
+        "ir_schema_version": CURRENT_SCHEMA_VERSION,
+        "adapter_contract_version": contract["contract_version"],
+        "engine": engine,
+        "mappings": contract["mappings"],
+        "records": {
+            "project_id": document["project"]["id"],
+            "world_ids": sorted(item["id"] for item in document["worlds"]),
+            "scene_ids": sorted(item["id"] for item in document["scenes"]),
+            "entity_ids": sorted(item["id"] for item in document["entities"]),
+            "component_ids": sorted(item["id"] for item in document["components"]),
+            "asset_ref_ids": sorted(item["id"] for item in document["asset_refs"]),
+            "graph_ids": sorted(item["id"] for item in document["graphs"]),
+            "build_profile_ids": sorted(item["id"] for item in document["build_profiles"]),
+        },
+        "constraints": contract["constraints"],
+        "execution": "not_performed",
+    }
