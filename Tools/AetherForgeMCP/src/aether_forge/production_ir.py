@@ -1141,6 +1141,230 @@ def export_aef001_validation_payloads(document: Any) -> dict[str, list[dict[str,
     }
 
 
+def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict[str, Any]:
+    """Merge validated AEF-001 fixture payloads into an existing canonical IR skeleton.
+
+    The caller must provide explicit World, Scene, Graph, BuildProfile and AssetRef
+    identities in the base document. This importer never invents ownership records.
+    """
+    base_validation = validate_document(base_document)
+    if not base_validation["valid"]:
+        raise IRValidationError(base_validation["errors"])
+    if not isinstance(payloads, dict):
+        raise IRValidationError([{
+            "code": "invalid_aef001_payloads",
+            "path": "$",
+            "message": "AEF-001 payload bundle must be an object.",
+        }])
+
+    allowed_sections = {
+        "narrative_graphs", "world_sectors", "android_profiles",
+        "asset_preflights", "provenance_entries",
+    }
+    unknown_sections = sorted(set(payloads) - allowed_sections)
+    if unknown_sections:
+        raise IRValidationError([{
+            "code": "unknown_aef001_section",
+            "path": "$",
+            "message": "Unsupported AEF-001 sections: " + ", ".join(unknown_sections) + ".",
+        }])
+
+    try:
+        normalized_payloads = _normalise_json(payloads)
+        serialized_payloads = json.dumps(
+            normalized_payloads, ensure_ascii=False, allow_nan=False,
+            sort_keys=True, separators=(",", ":"),
+        )
+        if len(serialized_payloads.encode("utf-8")) > MAX_DOCUMENT_BYTES:
+            raise ValueError(f"AEF-001 payload bundle exceeds {MAX_DOCUMENT_BYTES} bytes.")
+    except (TypeError, ValueError, RecursionError, UnicodeError) as exc:
+        raise IRValidationError([{
+            "code": "invalid_aef001_payloads",
+            "path": "$",
+            "message": str(exc),
+        }]) from exc
+
+    sections: dict[str, list[dict[str, Any]]] = {}
+    payload_errors: list[dict[str, str]] = []
+    for section_name in sorted(allowed_sections):
+        items = normalized_payloads.get(section_name, [])
+        if not isinstance(items, list) or len(items) > MAX_COLLECTION_ITEMS:
+            _issue(
+                payload_errors,
+                f"$.{section_name}",
+                f"Expected an array of at most {MAX_COLLECTION_ITEMS} objects.",
+                "type_error",
+            )
+            continue
+        valid_items: list[dict[str, Any]] = []
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                _issue(payload_errors, f"$.{section_name}[{index}]", "Expected an object.", "type_error")
+            else:
+                valid_items.append(item)
+        sections[section_name] = valid_items
+    if payload_errors:
+        raise IRValidationError(payload_errors)
+
+    result = copy.deepcopy(base_document)
+    world_index = {item["id"]: item for item in result["worlds"]}
+    scene_index = {item["id"]: item for item in result["scenes"]}
+    graph_index = {item["id"]: item for item in result["graphs"]}
+    profile_index = {item["id"]: item for item in result["build_profiles"]}
+    asset_index = {item["id"]: item for item in result["asset_refs"]}
+
+    for index, budget in enumerate(sections["world_sectors"]):
+        world_id = budget.get("sector_id")
+        world = world_index.get(world_id) if isinstance(world_id, str) else None
+        if world is None:
+            _issue(payload_errors, f"$.world_sectors[{index}].sector_id", "sector_id must resolve to an existing World.", "unresolved_reference")
+            continue
+        if budget.get("sector_id") != world_id:
+            _issue(payload_errors, f"$.world_sectors[{index}].sector_id", "Sector ID does not match the owning World.", "relationship_mismatch")
+            continue
+        world["sector_budget"] = copy.deepcopy(budget)
+
+    for index, profile in enumerate(sections["android_profiles"]):
+        profile_id = profile.get("profile_id")
+        target = profile_index.get(profile_id) if isinstance(profile_id, str) else None
+        if target is None:
+            _issue(payload_errors, f"$.android_profiles[{index}].profile_id", "profile_id must resolve to an existing BuildProfile.", "unresolved_reference")
+            continue
+        target["android_performance"] = copy.deepcopy(profile)
+
+    for index, preflight in enumerate(sections["asset_preflights"]):
+        asset_id = preflight.get("asset_id")
+        target = asset_index.get(asset_id) if isinstance(asset_id, str) else None
+        if target is None:
+            _issue(payload_errors, f"$.asset_preflights[{index}].asset_id", "asset_id must resolve to an existing AssetRef.", "unresolved_reference")
+            continue
+        target["preflight"] = copy.deepcopy(preflight)
+
+    for index, graph_payload in enumerate(sections["narrative_graphs"]):
+        graph_id = graph_payload.get("graph_id")
+        target = graph_index.get(graph_id) if isinstance(graph_id, str) else None
+        if target is None:
+            _issue(payload_errors, f"$.narrative_graphs[{index}].graph_id", "graph_id must resolve to an existing Graph in the base project.", "unresolved_reference")
+            continue
+        allowed_graph_fields = {"graph_id", "start_node", "nodes", "edges", "cycle_policy", "metadata"}
+        for field_name in sorted(set(graph_payload) - allowed_graph_fields):
+            _issue(payload_errors, f"$.narrative_graphs[{index}].{field_name}", "Unknown AEF-001 narrative graph field.", "unknown_field")
+        nodes_raw = graph_payload.get("nodes")
+        edges_raw = graph_payload.get("edges", [])
+        if not isinstance(nodes_raw, list) or not nodes_raw or len(nodes_raw) > MAX_COLLECTION_ITEMS:
+            _issue(payload_errors, f"$.narrative_graphs[{index}].nodes", "nodes must be a non-empty bounded array.", "type_error")
+            continue
+        if not isinstance(edges_raw, list) or len(edges_raw) > MAX_COLLECTION_ITEMS:
+            _issue(payload_errors, f"$.narrative_graphs[{index}].edges", "edges must be a bounded array.", "type_error")
+            continue
+        converted_nodes: list[dict[str, Any]] = []
+        for node_index, node in enumerate(nodes_raw):
+            node_path = f"$.narrative_graphs[{index}].nodes[{node_index}]"
+            if not isinstance(node, dict):
+                _issue(payload_errors, node_path, "Expected an object.", "type_error")
+                continue
+            if set(node) - {"id", "kind"}:
+                _issue(payload_errors, node_path, "AEF-001 narrative nodes may contain only id and kind.", "unknown_field")
+            node_id = node.get("id")
+            node_kind = node.get("kind", "scene")
+            ports: list[dict[str, Any]] = []
+            if node_kind == "start":
+                ports.append({"id": "out", "direction": "output", "data_type": "flow"})
+            elif node_kind == "ending":
+                ports.append({"id": "in", "direction": "input", "data_type": "flow"})
+            else:
+                ports.extend([
+                    {"id": "in", "direction": "input", "data_type": "flow"},
+                    {"id": "out", "direction": "output", "data_type": "flow"},
+                ])
+            converted_nodes.append({
+                "id": node_id,
+                "kind": node_kind,
+                "ports": ports,
+                "asset_ref_ids": [],
+                "config": {},
+            })
+
+        converted_edges: list[dict[str, Any]] = []
+        for edge_index, edge in enumerate(edges_raw):
+            edge_path = f"$.narrative_graphs[{index}].edges[{edge_index}]"
+            if not isinstance(edge, dict):
+                _issue(payload_errors, edge_path, "Expected an object.", "type_error")
+                continue
+            if set(edge) - {"source", "target"}:
+                _issue(payload_errors, edge_path, "AEF-001 narrative edges may contain only source and target.", "unknown_field")
+            converted_edges.append({
+                "id": f"edge-{edge_index:06d}",
+                "source_node_id": edge.get("source"),
+                "source_port_id": "out",
+                "target_node_id": edge.get("target"),
+                "target_port_id": "in",
+            })
+
+        target.update({
+            "kind": "narrative",
+            "start_node_id": graph_payload.get("start_node"),
+            "cycle_policy": graph_payload.get("cycle_policy", "forbidden"),
+            "nodes": converted_nodes,
+            "edges": converted_edges,
+        })
+        if "metadata" in graph_payload:
+            target["metadata"] = copy.deepcopy(graph_payload["metadata"])
+
+    existing_provenance = {item["id"]: item for item in result["provenance"]}
+    for index, entry in enumerate(sections["provenance_entries"]):
+        allowed_provenance_fields = {
+            "asset_id", "source", "license", "author", "content_sha256",
+            "tool", "prompt", "human_modifications",
+        }
+        for field_name in sorted(set(entry) - allowed_provenance_fields):
+            _issue(payload_errors, f"$.provenance_entries[{index}].{field_name}", "Unknown AEF-001 provenance field.", "unknown_field")
+        asset_id = entry.get("asset_id")
+        if not isinstance(asset_id, str) or asset_id not in asset_index:
+            _issue(payload_errors, f"$.provenance_entries[{index}].asset_id", "asset_id must resolve to an existing AssetRef.", "unresolved_reference")
+            continue
+        identity = hashlib.sha256(
+            json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        ).hexdigest()
+        provenance_id = f"prov-{identity[:32]}"
+        provenance_record = {
+            "id": provenance_id,
+            "asset_ref_id": asset_id,
+            "source": entry.get("source"),
+            "license": entry.get("license"),
+            "author": entry.get("author"),
+            "content_sha256": entry.get("content_sha256"),
+        }
+        for optional_field in ("tool", "prompt", "human_modifications"):
+            if optional_field in entry:
+                provenance_record[optional_field] = copy.deepcopy(entry[optional_field])
+        previous = existing_provenance.get(provenance_id)
+        if previous is not None and previous != provenance_record:
+            _issue(payload_errors, f"$.provenance_entries[{index}]", "Deterministic provenance ID collision.", "duplicate_identifier")
+        elif previous is None:
+            existing_provenance[provenance_id] = provenance_record
+            result["provenance"].append(provenance_record)
+
+    if payload_errors:
+        raise IRValidationError(payload_errors)
+
+    validation = validate_document(result)
+    if not validation["valid"]:
+        raise IRValidationError(validation["errors"])
+    compatibility = validate_aef001_compatibility(result)
+    if not compatibility["valid"]:
+        errors = [
+            {
+                "code": "aef001_validation_failed",
+                "path": f"$.{item['section']}[{item['index']}]",
+                "message": "; ".join(item["errors"]),
+            }
+            for item in compatibility["errors"]
+        ]
+        raise IRValidationError(errors)
+    return result
+
+
 def validate_aef001_compatibility(document: Any) -> dict[str, Any]:
     """Run the existing AEF-001 validators over compatible canonical IR records."""
     payloads = export_aef001_validation_payloads(document)
