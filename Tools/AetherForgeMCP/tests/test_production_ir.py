@@ -212,6 +212,37 @@ class NarrativeIRModelTests(unittest.TestCase):
         self.assertEqual(restored.cycle_policy, "allowed")
         self.assertEqual(restored, narrative)
 
+    def test_narrative_ir_config_is_deeply_immutable_and_detached(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][1]["config"] = {"nested": {"values": [1, 2]}}
+        narrative = NarrativeGraphIR.from_record(record)
+        record["nodes"][1]["config"]["nested"]["values"].append(3)
+        node = next(item for item in narrative.nodes if item.id == "middle")
+        self.assertEqual(node.config["nested"]["values"], (1, 2))
+        with self.assertRaises(TypeError):
+            node.config["nested"]["new"] = "blocked"
+        with self.assertRaises(TypeError):
+            node.config["nested"]["values"][0] = 9
+        exported = narrative.to_record()
+        exported["nodes"][1]["config"]["nested"]["values"].append(4)
+        self.assertEqual(node.config["nested"]["values"], (1, 2))
+
+    def test_narrative_ir_rejects_non_json_and_non_finite_config(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][1]["config"] = {"not_json": {1, 2}}
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+        record["nodes"][1]["config"] = {"not_finite": float("inf")}
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+    def test_narrative_ir_normalizes_nested_config_to_unicode_nfc(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][1]["config"] = {"label": "Cafe\u0301"}
+        narrative = NarrativeGraphIR.from_record(record)
+        node = next(item for item in narrative.nodes if item.id == "middle")
+        self.assertEqual(node.config["label"], "Café")
+
     def test_narrative_ir_rejects_non_narrative_graph(self):
         record = valid_document()["graphs"][0]
         record["kind"] = "logic"
