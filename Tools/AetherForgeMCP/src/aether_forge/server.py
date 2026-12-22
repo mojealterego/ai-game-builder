@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 import sys
 from typing import Any, TextIO
@@ -12,6 +13,7 @@ from .ports import UnityProjectPort
 from .unity_adapter import FilesystemUnityProjectAdapter
 from .production_ir import (
     IRValidationError,
+    MAX_DOCUMENT_BYTES,
     build_engine_export_plan,
     canonical_sha256,
     migrate_document,
@@ -28,7 +30,7 @@ from .domain import (
 )
 
 PROTOCOL_VERSION = "2025-11-25"
-MAX_MESSAGE_BYTES = 1_048_576
+MAX_MESSAGE_BYTES = MAX_DOCUMENT_BYTES + 1_048_576
 
 _UNITY_FILESYSTEM_ADAPTER = FilesystemUnityProjectAdapter()
 UNITY_PROJECT_PORT = UnityProjectPort(
@@ -173,6 +175,26 @@ def _migrate_ir_tool(document: Any) -> dict[str, Any]:
     return {"valid": True, "document": migrated, "schema_version": validation["schema_version"]}
 
 
+def _unique_rpc_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON object key: {key}")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Non-standard JSON numeric constant {value} is forbidden.")
+
+
+def _finite_json_float(value: str) -> float:
+    parsed = float(value)
+    if not math.isfinite(parsed):
+        raise ValueError("Non-finite JSON number is forbidden.")
+    return parsed
+
+
 def _rpc_result(request_id: Any, result: Any) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": request_id, "result": result}
 
@@ -291,9 +313,14 @@ def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | No
             response = _rpc_error(None, -32700, "Message exceeds maximum size")
         else:
             try:
-                message = json.loads(raw_line)
-            except (json.JSONDecodeError, RecursionError):
-                response = _rpc_error(None, -32700, "Parse error or excessive nesting")
+                message = json.loads(
+                    raw_line,
+                    object_pairs_hook=_unique_rpc_object,
+                    parse_constant=_reject_json_constant,
+                    parse_float=_finite_json_float,
+                )
+            except (json.JSONDecodeError, RecursionError, ValueError):
+                response = _rpc_error(None, -32700, "Parse error, duplicate keys, non-finite number or excessive nesting")
             else:
                 response = dispatch(message)
         if response is not None:
