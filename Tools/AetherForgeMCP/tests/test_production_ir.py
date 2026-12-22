@@ -908,6 +908,8 @@ class CanonicalSerializationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_document_json('{"value":"\\ud800"}')
         with self.assertRaises(ValueError):
+            parse_document_json("\ud800")
+        with self.assertRaises(ValueError):
             parse_document_json('{"Café":1,"Cafe\u0301":2}')
 
     def test_parse_rejects_non_standard_nan(self):
