@@ -978,9 +978,13 @@ def validate_document(document: Any) -> dict[str, Any]:
     for provenance_id, provenance_record in provenance.items():
         asset_id = provenance_record.get("asset_ref_id")
         asset_record = assets.get(asset_id) if isinstance(asset_id, str) else None
-        if asset_record is not None and provenance_record.get("content_sha256") != asset_record.get("content_sha256"):
-            _issue(errors, f"$.provenance[{provenance_id}].content_sha256",
-                   "Provenance content hash must match the referenced AssetRef.", "provenance_hash_mismatch")
+        if asset_record is not None:
+            if provenance_record.get("content_sha256") != asset_record.get("content_sha256"):
+                _issue(errors, f"$.provenance[{provenance_id}].content_sha256",
+                       "Provenance content hash must match the referenced AssetRef.", "provenance_hash_mismatch")
+            if provenance_record.get("license") != asset_record.get("license"):
+                _issue(errors, f"$.provenance[{provenance_id}].license",
+                       "Provenance license must match the referenced AssetRef license.", "provenance_license_mismatch")
     _validate_task_dependencies(agent_tasks, errors)
 
     return {
