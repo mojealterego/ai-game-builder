@@ -237,6 +237,21 @@ class NarrativeIRModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             NarrativeGraphIR.from_record(record)
 
+    def test_narrative_ir_config_rejects_size_limit_overflow(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][1]["config"] = {"large": "x" * (MAX_DOCUMENT_BYTES + 1)}
+        with self.assertRaises(ValueError):
+            NarrativeGraphIR.from_record(record)
+
+    def test_narrative_ir_node_rejects_collection_limit_overflow(self):
+        with self.assertRaises(ValueError):
+            NarrativeNodeIR(
+                id="node-size",
+                kind="scene",
+                ports=(NarrativePortIR("in", "input", "flow"),),
+                asset_ref_ids=tuple("asset-size" for _ in range(50001)),
+            )
+
     def test_narrative_ir_normalizes_nested_config_to_unicode_nfc(self):
         record = valid_document()["graphs"][0]
         record["nodes"][1]["config"] = {"label": "Cafe\u0301"}
