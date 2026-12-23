@@ -452,7 +452,7 @@ Kryteria zaliczenia:
 
 ### AEF-003 — Canonical Game Production IR
 
-**Status: IN PROGRESS — implementacja i integracja MCP są zapisane na `main`; zamknięcie wymaga rzeczywistego przebiegu testów z kodem wyjścia 0.**
+**Status: IN PROGRESS — implementacja i integracja MCP są zapisane na `main`; zamknięcie wymaga pełnej weryfikacji testów/symulacji z kodem wyjścia 0.**
 
 Zakres implementacyjny:
 - [x] Wersjonowany model `Project`, `World`, `Scene`, `Entity`, `Component`, `AssetRef`, `Graph`, `BuildProfile`, `AgentTask` i `Provenance`.
@@ -464,18 +464,25 @@ Zakres implementacyjny:
 - [x] Dwukierunkowa interoperacyjność AEF-001: eksport danych IR z zachowaniem `graph_id` i `scene_id`; import payloadów do jawnego szkieletu IR z deterministycznymi ID Provenance, kontrolą licencji/hashy i ponowną walidacją. Nowy Graph może powstać wyłącznie z jawnym `scene_id` wskazującym istniejącą Scene; payload narracyjny nie nadpisuje istniejącego Graph typu logic/data/state.
 - [x] Read-only kontrakty mapowania IR → Unity, IR → Unreal i IR → Godot; plan eksportu jest deterministyczny i nie wykonuje zmian w silniku.
 - [x] Narzędzia MCP: `ir_validate_document`, `ir_canonicalize_document`, `ir_migrate_document`, `ir_import_aef001_payloads`, `ir_validate_aef001`, `ir_build_engine_export_plan`.
-- [x] Limity wejścia, ochrona przed duplikatami kluczy JSON, NaN/Infinity, przekroczeniem rozmiaru/głębokości, niekanonicznymi URI AssetRef i przekroczeniem zasobów Narrative IR.
+- [x] Limity wejścia IR: duplikaty kluczy JSON, NaN/Infinity, rozmiar, głębokość, liczba węzłów JSON, niekanoniczne URI AssetRef i budżet danych Narrative IR.
+- [x] Granica JSON-RPC: identyfikatory wyłącznie string/finite number/null (bez boolean), brak odpowiedzi dla notyfikacji, ograniczony odczyt STDIO i odrzucanie niepoprawnych kontenerów `params` innych niż object/array.
+- [x] Walidator kontraktów MCP egzekwuje finite `number`, `minLength`/`maxLength` i `minItems`/`maxItems`; przekroczenie `maxItems` kończy walidację kolekcji bez iteracji po nadmiarowych elementach.
+- [x] Limity wejść MCP: `unity_inspect_project.root` i `unity_plan_changes.root` do 4096 znaków; `unity_plan_changes.operations` 1–1000; `narrative_validate_graph.nodes` 1–50000 i `edges` do 50000; `provenance_build_entry.human_modifications` do 50000 wpisów po maks. 4096 znaków.
+- [x] Zgodność AssetRef URI: runtime egzekwuje ten sam regex kanoniczny co opublikowany JSON Schema, limit 4096 znaków, lowercase scheme, authority/hostname, prawidłowy port oraz brak credentials/query/fragment/control characters.
 
 **Testy i dowody:**
-- Napisano 117 testów dla Canonical IR/Narrative IR; aktualna macierz repozytorium zawiera 183 przypadki (27 Unity Adapter + 19 AEF-001 domain + 20 MCP + 117 IR). Liczby zweryfikowano przez zliczenie metod `test_*` w czterech plikach testowych na `main`.
-- Pokrycie obejmuje stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów (w tym łączny budżet bajtów NarrativeGraphIR), błędne/niejednoznaczne referencje, cykle i osiągalność, dwukierunkowy import/eksport AEF-001, ochronę przed nie-tekstowymi kluczami sekcji wejściowych, odrzucanie niepoprawnych identyfikatorów i niezgodnych rodzajów Graph, provenance/licencje, integrację MCP i mapowania wszystkich trzech silników. Cztery testy regresyjne MCP obejmują odrzucanie niepoprawnych identyfikatorów JSON-RPC (typy boolean/array/object i liczby niefinitywne), brak odpowiedzi dla notyfikacji bez `id`, ograniczony odczyt STDIO z limitem bajtów dla ASCII i wielobajtowego UTF-8 oraz odrzucanie `NaN`, `+Infinity` i `-Infinity` przez walidator schematu wywoływany bezpośrednio przez `dispatch()`. 
-- Najnowszy run `AEF-003 Canonical Production IR Tests`: `51401028781` (commit `5c70099fed97ce7ff5abdbbc7a3aa0f5fac8663f`, run #123). Oba joby Python 3.11/3.12 zakończyły się `failure`, a endpoint kroków zwrócił `steps=[]`; żaden krok kompilacji ani testów nie został uruchomiony. Ponowienie runu #121 (attempt 2) również zakończyło się `failure` z pustymi krokami.  Te same symptomy występują w innych workflow repozytorium. Repozytorium jest publiczne; oficjalna strona `https://www.githubstatus.com/` w dniu 2026-12-23 pokazywała Actions jako Operational i brak zgłoszonych incydentów tego dnia. Nie ma dowodu na ogólną awarię GitHub; nierozstrzygnięta pozostaje przyczyna odrzucenia/przydziału runnera dla tych jobów. Nie deklarować PASS ani DONE. Repozytorium nie ma podłączonego węzła GDP (0 dostępnych nodes); nie uruchamiano płatnego compute HF bez zgody.
-- **Nie deklarować PASS ani DONE.** Testy nie zostały potwierdzone uruchomieniem w środowisku wykonawczym. Konieczny jest kompletny przebieg `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v` z kodem 0; po pierwszym rzeczywistym błędzie poprawić kod i powtórzyć całą macierz.
+- Napisano 117 testów dla Canonical IR/Narrative IR; aktualna macierz repozytorium zawiera **185 metod testowych**: 27 Unity Adapter + 19 AEF-001 domain + 22 MCP + 117 IR. Liczby zweryfikowano przez zliczenie metod `test_*` w czterech plikach testowych na `main`.
+- Testy obejmują stabilność hashy, normalizację Unicode, round-trip, migracje, deterministyczny seed fuzzingu (500 mutacji), limity zasobów (w tym łączny budżet bajtów NarrativeGraphIR), błędne/niejednoznaczne referencje, cykle i osiągalność, dwukierunkowy import/eksport AEF-001, ochronę przed nie-tekstowymi kluczami sekcji wejściowych, identyfikatory RPC, notyfikacje, ograniczony odczyt STDIO, liczby niefinitywne, nieprawidłowe `params`, limity długości/kolekcji MCP, URI AssetRef i mapowania wszystkich trzech silników.
+- Zmodyfikowano test URI opublikowanego schematu tak, aby weryfikował zarówno regex JSON Schema, jak i `validate_document()` dla przykładów zaakceptowanych/odrzuconych oraz URI przekraczającego 4096 znaków.
+- **Lokalne, izolowane probe'y helperów**: 6/6 testów granicy JSON-RPC/liczb; 4/4 testy długości/krotności kolekcji/finite-number; osobny probe URI: 3 przykłady akceptowane i 9 odrzucanych (w tym ponad limit). Są to testy wycinków logiki odtworzonych w harnessie, nie uruchomienie całego pakietu `AetherForgeMCP`.
+- Najnowszy run `AEF-003 Canonical Production IR Tests`: `51405697478` (commit `42d3beaad00449850cd6c1ff0a992ee668d8f235`, run #132). Oba joby Python 3.11/3.12 zakończyły `failure` z `runner_id=0`, pustym `runner_name` i `steps=[]`; żaden krok kompilacji/testów nie wystartował. Te same symptomy wystąpiły w workflow AEF-002 i Production Build Google Play na tej samej gałęzi.
+- Oficjalna strona statusowa GitHub 2026-12-23 podaje brak incydentów zgłoszonych tego dnia: https://www.githubstatus.com/. Zgłoszenie społeczności GitHub z 2026-12-19 opisuje podobne `runner_id=0`, pusty `runner_name` i brak kroków w innych repozytoriach: https://github.com/orgs/community/discussions/215971. Jest to korelacja objawów, nie dowód przyczyny w tym repozytorium.
+- `mcp__Git_Diff_Patcher_Bridge__list_gdp_nodes` zwróciło 0 dostępnych lokalnych węzłów. Nie uruchomiono płatnego compute Hugging Face bez zgody.
+- **Nie deklarować PASS ani DONE.** Pełny pakiet nie został uruchomiony na rzeczywistym repozytorium. Wymagane polecenia z katalogu `Tools/AetherForgeMCP`: `python -m compileall -q src tests` oraz `PYTHONHASHSEED=0 python -m unittest discover -s tests -v`; oba muszą zakończyć się kodem 0. Po pierwszym błędzie poprawić kod i powtórzyć całą macierz.
 
 **Granice aktualnej implementacji:** kontrakty Unity/Unreal/Godot są manifestami mapowania i nie stanowią jeszcze kompilatorów ani edytorowych adapterów wykonawczych. AEF-003 nie zapisuje plików projektu, nie importuje assetów do silnika i nie uruchamia skryptów silnikowych.
 
 **STOP CONDITION:** AEF-003 pozostaje otwarty do przejścia pełnej weryfikacji. Nie rozpoczynać AEF-004.
-
 ### AEF-004 — Dual Graph Overlay Runtime
 1. Model Mind Map jako grafu przepływu ekranów, poziomów, światów i stanów globalnych.
 2. Model Asset Graph jako grafu zachowań encji.
