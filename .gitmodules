@@ -1,0 +1,318 @@
+# Pinned upstream source repositories from github/explore Game Engines collection.
+# Materialize with scripts/checkout_game_engines.sh.
+
+[submodule "ThirdParty/GameEngines/godotengine/godot"]
+	path = ThirdParty/GameEngines/godotengine/godot
+	url = https://github.com/godotengine/godot.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/turbulenz/turbulenz_engine"]
+	path = ThirdParty/GameEngines/turbulenz/turbulenz_engine
+	url = https://github.com/turbulenz/turbulenz_engine.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/TorqueGameEngines/Torque3D"]
+	path = ThirdParty/GameEngines/TorqueGameEngines/Torque3D
+	url = https://github.com/TorqueGameEngines/Torque3D.git
+	branch = development
+
+[submodule "ThirdParty/GameEngines/TorqueGameEngines/Torque2D"]
+	path = ThirdParty/GameEngines/TorqueGameEngines/Torque2D
+	url = https://github.com/TorqueGameEngines/Torque2D.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/spring/spring"]
+	path = ThirdParty/GameEngines/spring/spring
+	url = https://github.com/spring/spring.git
+	branch = develop
+
+[submodule "ThirdParty/GameEngines/cocos2d/cocos2d-x"]
+	path = ThirdParty/GameEngines/cocos2d/cocos2d-x
+	url = https://github.com/cocos2d/cocos2d-x.git
+	branch = v4
+
+[submodule "ThirdParty/GameEngines/Gamua/Starling-Framework"]
+	path = ThirdParty/GameEngines/Gamua/Starling-Framework
+	url = https://github.com/Gamua/Starling-Framework.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/gameplay3d/gameplay"]
+	path = ThirdParty/GameEngines/gameplay3d/gameplay
+	url = https://github.com/gameplay3d/gameplay.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/jMonkeyEngine/jmonkeyengine"]
+	path = ThirdParty/GameEngines/jMonkeyEngine/jmonkeyengine
+	url = https://github.com/jMonkeyEngine/jmonkeyengine.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/SFTtech/openage"]
+	path = ThirdParty/GameEngines/SFTtech/openage
+	url = https://github.com/SFTtech/openage.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/MonoGame/MonoGame"]
+	path = ThirdParty/GameEngines/MonoGame/MonoGame
+	url = https://github.com/MonoGame/MonoGame.git
+	branch = develop
+
+[submodule "ThirdParty/GameEngines/libgdx/libgdx"]
+	path = ThirdParty/GameEngines/libgdx/libgdx
+	url = https://github.com/libgdx/libgdx.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/superpowers/superpowers-core"]
+	path = ThirdParty/GameEngines/superpowers/superpowers-core
+	url = https://github.com/superpowers/superpowers-core.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/AtomicGameEngine/AtomicGameEngine"]
+	path = ThirdParty/GameEngines/AtomicGameEngine/AtomicGameEngine
+	url = https://github.com/AtomicGameEngine/AtomicGameEngine.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/4ian/GDevelop"]
+	path = ThirdParty/GameEngines/4ian/GDevelop
+	url = https://github.com/4ian/GDevelop.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/urho3d/urho3d"]
+	path = ThirdParty/GameEngines/urho3d/urho3d
+	url = https://github.com/urho3d/urho3d.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/methusalah/OpenRTS"]
+	path = ThirdParty/GameEngines/methusalah/OpenRTS
+	url = https://github.com/methusalah/OpenRTS.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/phaserjs/phaser"]
+	path = ThirdParty/GameEngines/phaserjs/phaser
+	url = https://github.com/phaserjs/phaser.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/melonjs/melonJS"]
+	path = ThirdParty/GameEngines/melonjs/melonJS
+	url = https://github.com/melonjs/melonJS.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/BabylonJS/Babylon.js"]
+	path = ThirdParty/GameEngines/BabylonJS/Babylon.js
+	url = https://github.com/BabylonJS/Babylon.js.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/WhitestormJS/whs.js"]
+	path = ThirdParty/GameEngines/WhitestormJS/whs.js
+	url = https://github.com/WhitestormJS/whs.js.git
+	branch = dev
+
+[submodule "ThirdParty/GameEngines/wellcaffeinated/PhysicsJS"]
+	path = ThirdParty/GameEngines/wellcaffeinated/PhysicsJS
+	url = https://github.com/wellcaffeinated/PhysicsJS.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/playcanvas/engine"]
+	path = ThirdParty/GameEngines/playcanvas/engine
+	url = https://github.com/playcanvas/engine.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/cocos/cocos-engine"]
+	path = ThirdParty/GameEngines/cocos/cocos-engine
+	url = https://github.com/cocos/cocos-engine.git
+	branch = v3.8.9
+
+[submodule "ThirdParty/GameEngines/craftyjs/Crafty"]
+	path = ThirdParty/GameEngines/craftyjs/Crafty
+	url = https://github.com/craftyjs/Crafty.git
+	branch = develop
+
+[submodule "ThirdParty/GameEngines/pixijs/pixijs"]
+	path = ThirdParty/GameEngines/pixijs/pixijs
+	url = https://github.com/pixijs/pixijs.git
+	branch = dev
+
+[submodule "ThirdParty/GameEngines/renpy/renpy"]
+	path = ThirdParty/GameEngines/renpy/renpy
+	url = https://github.com/renpy/renpy.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/OpenRA/OpenRA"]
+	path = ThirdParty/GameEngines/OpenRA/OpenRA
+	url = https://github.com/OpenRA/OpenRA.git
+	branch = bleed
+
+[submodule "ThirdParty/GameEngines/OpenRCT2/OpenRCT2"]
+	path = ThirdParty/GameEngines/OpenRCT2/OpenRCT2
+	url = https://github.com/OpenRCT2/OpenRCT2.git
+	branch = develop
+
+[submodule "ThirdParty/GameEngines/stride3d/stride"]
+	path = ThirdParty/GameEngines/stride3d/stride
+	url = https://github.com/stride3d/stride.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/lance-gg/lance"]
+	path = ThirdParty/GameEngines/lance-gg/lance
+	url = https://github.com/lance-gg/lance.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/panda3d/panda3d"]
+	path = ThirdParty/GameEngines/panda3d/panda3d
+	url = https://github.com/panda3d/panda3d.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/korlibs/korge"]
+	path = ThirdParty/GameEngines/korlibs/korge
+	url = https://github.com/korlibs/korge.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/raysan5/raylib"]
+	path = ThirdParty/GameEngines/raysan5/raylib
+	url = https://github.com/raysan5/raylib.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/amethyst/amethyst"]
+	path = ThirdParty/GameEngines/amethyst/amethyst
+	url = https://github.com/amethyst/amethyst.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/orx/orx"]
+	path = ThirdParty/GameEngines/orx/orx
+	url = https://github.com/orx/orx.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/nCine/nCine"]
+	path = ThirdParty/GameEngines/nCine/nCine
+	url = https://github.com/nCine/nCine.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/love2d/love"]
+	path = ThirdParty/GameEngines/love2d/love
+	url = https://github.com/love2d/love.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/coronalabs/corona"]
+	path = ThirdParty/GameEngines/coronalabs/corona
+	url = https://github.com/coronalabs/corona.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/hajimehoshi/ebiten"]
+	path = ThirdParty/GameEngines/hajimehoshi/ebiten
+	url = https://github.com/hajimehoshi/ebiten.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/bevyengine/bevy"]
+	path = ThirdParty/GameEngines/bevyengine/bevy
+	url = https://github.com/bevyengine/bevy.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/aws/lumberyard"]
+	path = ThirdParty/GameEngines/aws/lumberyard
+	url = https://github.com/aws/lumberyard.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/FlaxEngine/FlaxEngine"]
+	path = ThirdParty/GameEngines/FlaxEngine/FlaxEngine
+	url = https://github.com/FlaxEngine/FlaxEngine.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/ObEngine/ObEngine"]
+	path = ThirdParty/GameEngines/ObEngine/ObEngine
+	url = https://github.com/ObEngine/ObEngine.git
+	branch = v0.5
+
+[submodule "ThirdParty/GameEngines/KilledByAPixel/LittleJS"]
+	path = ThirdParty/GameEngines/KilledByAPixel/LittleJS
+	url = https://github.com/KilledByAPixel/LittleJS.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/ppy/osu-framework"]
+	path = ThirdParty/GameEngines/ppy/osu-framework
+	url = https://github.com/ppy/osu-framework.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/gosu/gosu"]
+	path = ThirdParty/GameEngines/gosu/gosu
+	url = https://github.com/gosu/gosu.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/PhilMoe/cerberus"]
+	path = ThirdParty/GameEngines/PhilMoe/cerberus
+	url = https://github.com/PhilMoe/cerberus.git
+	branch = develop
+
+[submodule "ThirdParty/GameEngines/ganelson/inform"]
+	path = ThirdParty/GameEngines/ganelson/inform
+	url = https://github.com/ganelson/inform.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/hexops/mach"]
+	path = ThirdParty/GameEngines/hexops/mach
+	url = https://github.com/hexops/mach.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/PurpleKingdomGames/indigo"]
+	path = ThirdParty/GameEngines/PurpleKingdomGames/indigo
+	url = https://github.com/PurpleKingdomGames/indigo.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/nivanov/cosplay"]
+	path = ThirdParty/GameEngines/nivanov/cosplay
+	url = https://github.com/nivanov/cosplay.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/gurkenlabs/litiengine"]
+	path = ThirdParty/GameEngines/gurkenlabs/litiengine
+	url = https://github.com/gurkenlabs/litiengine.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/o3de/o3de"]
+	path = ThirdParty/GameEngines/o3de/o3de
+	url = https://github.com/o3de/o3de.git
+	branch = development
+
+[submodule "ThirdParty/GameEngines/luanti-org/luanti"]
+	path = ThirdParty/GameEngines/luanti-org/luanti
+	url = https://github.com/luanti-org/luanti.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/defold/defold"]
+	path = ThirdParty/GameEngines/defold/defold
+	url = https://github.com/defold/defold.git
+	branch = dev
+
+[submodule "ThirdParty/GameEngines/openfl/openfl"]
+	path = ThirdParty/GameEngines/openfl/openfl
+	url = https://github.com/openfl/openfl.git
+	branch = develop
+
+[submodule "ThirdParty/GameEngines/B4uti4github/choppy-js"]
+	path = ThirdParty/GameEngines/B4uti4github/choppy-js
+	url = https://github.com/B4uti4github/choppy-js.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/Facepunch/sbox-public"]
+	path = ThirdParty/GameEngines/Facepunch/sbox-public
+	url = https://github.com/Facepunch/sbox-public.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/DaemonEngine/Daemon"]
+	path = ThirdParty/GameEngines/DaemonEngine/Daemon
+	url = https://github.com/DaemonEngine/Daemon.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/DarkPlacesEngine/DarkPlaces"]
+	path = ThirdParty/GameEngines/DarkPlacesEngine/DarkPlaces
+	url = https://github.com/DarkPlacesEngine/DarkPlaces.git
+	branch = master
+
+[submodule "ThirdParty/GameEngines/bXi/luminoveau"]
+	path = ThirdParty/GameEngines/bXi/luminoveau
+	url = https://github.com/bXi/luminoveau.git
+	branch = main
+
+[submodule "ThirdParty/GameEngines/HeapsIO/heaps"]
+	path = ThirdParty/GameEngines/HeapsIO/heaps
+	url = https://github.com/HeapsIO/heaps.git
+	branch = master
+
