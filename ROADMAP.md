@@ -53,6 +53,125 @@ Zapis poniżej jest snapshotem discovery, a nie deklaracją ukończonej integrac
 
 Każde źródło należy odczytać z jego aktualnej gałęzi/rewizji, zapisać datę i commit/wersję, zachować oryginalny URL oraz przejść po odnośnikach do repozytoriów. Należy stronicować wyniki API, wykrywać duplikaty po kanonicznym owner/repository i uwzględniać aliasy, zmiany nazw, fork/fork-parent oraz repozytoria przeniesione. Nie wolno uznawać samego tytułu kolekcji ani opisu README za dowód możliwości technicznych.
 
+
+### 0.6 Unreal Engine — pełny tor ekosystemu i adaptera
+
+**Źródło wejściowe:** `Unreal_Ecosystem_AETHER_FORGE_PL.md`, przekazane 2026-12-23. Pełny dokument jest bazowym katalogiem źródeł i wymagań, a nie dowodem pobrania, uruchomienia lub integracji wymienionych pozycji. Wszystkie wpisy podlegają ponownej weryfikacji wersji, adresów, licencji, dostępności i zgodności w chwili realizacji.
+
+#### 0.6.1 Oficjalne źródła Epic i Unreal
+
+Obowiązkowo objąć rejestrem: Unreal Engine — https://www.unrealengine.com/; dokumentację https://dev.epicgames.com/documentation/en-us/unreal-engine; Epic Developer Community https://dev.epicgames.com/community/; repozytoria https://github.com/UnrealEngine/UnrealEngine i https://github.com/EpicGames/UnrealEngine; organizacje https://github.com/EpicGames, https://github.com/UnrealEngine i https://github.com/EpicGamesExt; procedurę dostępu https://www.unrealengine.com/ue-on-github; EULA https://www.unrealengine.com/eula; Fab https://www.fab.com/; stronę gier https://www.unrealengine.com/uses/games oraz funkcji https://www.unrealengine.com/features.
+
+Dokument źródłowy wskazuje nowy model repozytorium UnrealEngine dla wersji UE 5.9+ oraz starszą ścieżkę EpicGames/UnrealEngine dla UE 5.8 i wcześniejszych. Traktować to jako informację źródłową do aktualnego potwierdzenia — nie zakładać jej prawdziwości dla przyszłych rewizji bez sprawdzenia oficjalnego dostępu i przekierowań. Dostęp autoryzowany/EULA-gated, open source, repozytoria przeniesione i archiwalne muszą być oznaczane osobno. Kod UE, plugin ani asset nie może być kopiowany lub redystrybuowany na założonej licencji MIT/Apache bez podstawy w aktualnych warunkach.
+
+#### 0.6.2 Technologie renderingu, grafiki i świata
+
+Rejestr Unreal ma obejmować co najmniej: Nanite (geometria wirtualizowana), Lumen (GI i odbicia), Virtual Shadow Maps, Path Tracer, Substrate i Material Editor, Niagara, Post Process, Movie Render Queue, Procedural Content Generation/PCG, Landscape, World Partition, One File Per Actor, Chaos Destruction i Chaos Physics. Dla każdej technologii zapisać powiązaną wersję Unreal, target platform, wymagania sprzętowe, zależności, ograniczenia i dowód testu; nie przenosić automatycznie capability desktop na Android.
+
+#### 0.6.3 Postacie, animacja, motion capture i cinematics
+
+Zakres: MetaHuman, MetaHuman w Unreal, MetaHuman Animator, MetaHuman DNA Calibration (https://github.com/EpicGames/MetaHuman-DNA-Calibration), MetaHuman for Maya/Fab, Control Rig, IK Rig, IK Retargeter, Motion Matching, Sequencer, Live Link oraz Take Recorder. Rejestr musi rozróżniać funkcję natywną, plugin, narzędzie zewnętrzne, usługę i sample; śledzić zgodność wersji, formaty, uprawnienia, warunki licencyjne postaci/głosu/nagrań i provenance materiału.
+
+#### 0.6.4 Gameplay, AI i systemy świata
+
+Uwzględnić Gameplay Framework (GameMode/GameState/Pawn/Controller/Actor), Gameplay Ability System (GAS) i Gameplay Abilities, Enhanced Input, Behavior Trees, Environment Query System (EQS), StateTree, Mass Entity, Smart Objects, Navigation System, Gameplay Tags oraz PCG Framework. Capability resolver ma dobierać rozwiązania według typu projektu, wersji i platformy, zamiast zakładać, że każdy projekt korzysta z całego zestawu.
+
+#### 0.6.5 Fizyka, audio i interakcje
+
+Uwzględnić Chaos Physics, Chaos Destruction, Chaos Vehicles, MetaSounds, Quartz, Audio Modulation, Audio Gameplay Volumes oraz Interaction/Traces. Adres dokumentacji Chaos Vehicles oznaczony w źródle jako wymagający potwierdzenia musi przejść kontrolę URL przed użyciem. Audio/DSP wymaga testów synchronizacji, latencji, jakości i działania w trybie offline.
+
+#### 0.6.6 Multiplayer, usługi online i streaming
+
+Zakres: Networking and Multiplayer, Replication, Iris Replication System, Online Subsystem, Online Services, Pixel Streaming, Pixel Streaming Infrastructure (https://github.com/EpicGames/PixelStreamingInfrastructure), WebRTC (https://webrtc.org/) oraz EOS (https://dev.epicgames.com/docs/epic-online-services). Iris jest wskazany przez źródło jako system eksperymentalny/opt-in wymagający osobnej oceny gotowości produkcyjnej. Dla Pixel Streaming należy sprawdzić aktualną organizację/kanoniczny upstream repozytorium. Usługi online są zależnościami zewnętrznymi i muszą mieć jawne statusy dostępności, kluczy, kosztów, limitów i regionu.
+
+#### 0.6.7 Programowanie, API, edytor i automatyzacja
+
+Zintegrować przez adaptery lub bezpieczne procesy: C++, Blueprints, Unreal Python API, Editor Scripting, Unreal Build Tool (UBT), Unreal Header Tool (UHT), Unreal Automation Tool (UAT), BuildGraph, Plugins, Modules, Command-Line Arguments, Unreal Insights i Gameplay Debugger. Operacje skryptowe i pluginy wymagają allowlisty, sandboxu, limitów zasobów, audytu, dry-run i jawnych uprawnień. Nie uruchamiać skryptów pobranego repozytorium na etapie samego discovery.
+
+#### 0.6.8 Oficjalne repozytoria, sample i katalogi pluginów
+
+Rejestr źródeł ma objąć:
+- źródła Unreal Engine (nowe i starsze ścieżki dostępu), MetaHuman DNA Calibration, Pixel Streaming Infrastructure oraz katalogi repozytoriów organizacji EpicGames, UnrealEngine i EpicGamesExt;
+- sample i projekty referencyjne: Lyra Starter Game, City Sample, Content Examples, Shooter Game sample, Stack O Bot oraz Cropout; każdy sample ma być klasyfikowany jako SAMPLE/REFERENCE_PROJECT, z mapą funkcji, wersją silnika, licencją i wymaganiami;
+- katalogi społecznościowe: https://github.com/insthync/awesome-unreal, GitHub topics `unreal-engine`, `unreal`, `unrealengine`, `unreal-plugin`, wyszukiwanie pluginów i narzędzi oraz Fab (w tym https://www.fab.com/search?asset_types=plugins) i Epic Developer Community Learning;
+- pełną paginację repozytoriów i wyników plugin discovery; zapisać datę, sortowanie, parametry wyszukiwania, stronę i liczbę wyników, aby inwentaryzacja była odtwarzalna.
+
+#### 0.6.9 Zewnętrzny toolchain i zależności
+
+Kandydaci do weryfikacji i rejestracji: Visual Studio, Clang, CMake, Git, Git LFS, Android Studio, Android NDK, Vulkan, DirectX Shader Compiler, Blender, USD/OpenUSD, OpenXR, OpenTelemetry i Docker. Każdy element otrzymuje wersję, platformy, licencję, sposób instalacji, hash/pochodzenie, capability i test kompatybilności. Nie włączać automatycznie wszystkich zależności do każdego profilu builda.
+
+#### 0.6.10 Android jako osobna macierz targetów Unreal
+
+Uwzględnić oficjalne materiały: Android Quick Start, Android Development, Packaging Android Projects, Android SDK/NDK setup, Android device setup, Android Vulkan i Android Performance. Unreal Adapter ma wykrywać możliwości urządzenia, CPU/GPU/RAM, termikę, sterowniki, API grafiki, SDK/NDK/JDK i rozmiar artefaktu; dobierać profil jakości, przeprowadzać build i test na urządzeniu. Nanite, Lumen, ray tracing, MetaHuman i ciężkie VFX wymagają osobnego dowodu działania oraz wydajności dla każdej klasy sprzętu. Nie deklarować ich dostępności na Androidzie wyłącznie na podstawie obsługi desktop.
+
+#### 0.6.11 Testy, QA, build farm i profilowanie
+
+Zintegrować Unreal Automation Tests C++, Run Automation Tests, Automation System User Guide, Functional Testing, Gauntlet, Unreal Insights, Horde i BuildGraph. Minimalna brama adaptera:
+1. wykrycie wersji silnika, toolchainu, SDK i platformy docelowej;
+2. walidacja licencji, zależności, pluginów i konfiguracji;
+3. czysty, odtwarzalny build Development oraz Shipping dla deklarowanego targetu;
+4. testy jednostkowe i integracyjne;
+5. uruchomienie projektu i smoke test;
+6. packaging i test instalacji/uruchomienia na docelowych platformach;
+7. fault injection: offline, brak SDK, timeout, przerwany build, uszkodzony cache i retry;
+8. idempotencja pipeline'u oraz bezpieczne anulowanie;
+9. profilowanie p50/p95/p99 czasu zadań, pamięci i klatek oraz raport regresji;
+10. komplet dowodów, checksumy i możliwość rollbacku.
+
+#### 0.6.12 Kanoniczna architektura Unreal Adapter
+
+Unreal pozostaje osobnym backendem/adapterem, nie jest scalany źródłowo z innymi silnikami. AETHER-FORGE udostępnia Project Model, Engine Registry, Capability Resolver, Build Orchestrator, Asset Pipeline, Test Orchestrator, Telemetry i License & Provenance Registry. Unreal Adapter ma oddzielne moduły: Version & Installation Discovery, Project Generator, C++/Blueprint Integration, Plugin Manager, UBT/UHT/UAT/BuildGraph, Asset Import & Validation, Cook/Package/Deploy, Automation/Gauntlet i Insights/Performance. Wykonanie realizują lokalne, izolowane workery z Toolchain Profiles, Offline Dependency Cache, Retry Queue, Artifact Store i Rollback Manager.
+
+Obowiązkowy kontrakt adaptera:
+
+```text
+discover_installations()
+inspect_project(path)
+validate_environment(target)
+resolve_capabilities(project, target)
+generate_project(spec)
+import_assets(manifest)
+build(configuration, target)
+run_tests(suite, target)
+package(configuration, target)
+deploy(artifact, device)
+profile(session)
+collect_diagnostics(session)
+```
+
+Operacje muszą być idempotentne, mieć timeouty, kontrolowane ponawianie, jawne kody błędów, redakcję sekretów, korelację trace/job i zapis provenance artefaktów. Adapter nie może przyjmować arbitralnych ścieżek/komend ani udostępniać całego workspace zewnętrznemu narzędziu.
+
+#### 0.6.13 Macierz kompatybilności i bramka bezpieczeństwa
+
+Każdy plugin, repozytorium, pakiet, sample i asset musi mieć: nazwę i kanoniczny URL, właściciela, typ, licencję/warunki redystrybucji, status aktywny/archiwalny/przeniesiony/nieznany, obsługiwane wersje Unreal, systemy i platformy, języki/toolchain, zależności, ostatnią aktywność/release, wynik testów, ryzyko bezpieczeństwa/supply-chain i decyzję integrate/wrap/optional/reject. Przed pobraniem i uruchomieniem sprawdzić LICENSE, skrypty instalacyjne, binaria, zależności, sekrety i znane podatności. Nie uruchamiać niezweryfikowanych pluginów.
+
+#### 0.6.14 Etapy Unreal i kryteria zamknięcia
+
+| Etap | Zakres | Kryterium ukończenia |
+|---|---|---|
+| U1 | Katalog oficjalnych źródeł i repozytoriów | Paginacja wszystkich wyników, URL, metadane, data i dowód pochodzenia |
+| U2 | Pluginy i narzędzia | Deduplikacja, licencje, status, kompatybilność i kontrola supply-chain |
+| U3 | Unreal Adapter discovery | Wykrywanie instalacji, wersji i toolchainu bez modyfikacji projektu |
+| U4 | Projekt i asset pipeline | Generowanie projektu, import, walidacja assetów i provenance |
+| U5 | Build pipeline | UBT/UHT/UAT, cook, package, deploy oraz odtwarzalność |
+| U6 | Android | SDK/NDK, APK/AAB i testy na fizycznych urządzeniach |
+| U7 | Testy i profilowanie | Automation/Gauntlet/Insights oraz regresja |
+| U8 | Integracja z AETHER-FORGE Core | Wspólny kontrakt i resolver możliwości |
+| U9 | Symulacje awarii | Offline, brak SDK, timeout, uszkodzony cache, retry i anulowanie |
+| U10 | Brama wydania | Testy krytyczne, licencje, SBOM, provenance, podpis i rollback |
+
+#### 0.6.15 Ryzyka i zastrzeżenia przeniesione ze źródła
+
+- EULA Unreal Engine to nie licencja open source; nie redystrybuować kodu silnika poza warunkami właściwej wersji licencji.
+- Pluginy mogą być zgodne wyłącznie z wybranymi wersjami UE; zgodność musi wynikać z metadanych i testu.
+- Repozytoria mogą być archiwalne, przeniesione lub niedostępne bez autoryzacji; zachować ich stan i nie obchodzić kontroli dostępu.
+- Android wymaga osobnego toolchainu i fizycznych testów; funkcje desktopowe nie muszą działać ani być wydajne na urządzeniach mobilnych.
+- Iris wymaga jawnego potwierdzenia dojrzałości dla wybranego use case.
+- Zakup/pobranie z Fab nie oznacza prawa do dowolnej redystrybucji assetów poza warunkami marketplace.
+- Pluginy wymagają skanowania kodu, binariów, skryptów i zależności.
+- Dokument wejściowy sam deklaruje, że nie jest pełnym, automatycznie zweryfikowanym eksportem wszystkich repozytoriów, pluginów i assetów Unreal; pełny katalog wymaga cyklicznej paginacji, deduplikacji, aktualizacji i audytu.
+
+**Warunek statusu:** zapis tego zakresu w roadmapie nie oznacza pobrania repozytoriów Unreal, uzyskania dostępu EULA-gated, uruchomienia Epic Launcher, zbudowania silnika, instalacji pluginów ani wykonania testów. Statusy discovery, access, source materialization, license review, compatibility, build/run i adapter conformance muszą pozostawać oddzielne. Ten zakres nie zmienia kolejności etapów ani nie odblokowuje AEF-004 przed zamknięciem AEF-003.
 ### 0.2 Obowiązkowa klasyfikacja i rejestr integracji
 
 Każdy znaleziony element otrzymuje typ, m.in.: GAME_ENGINE, APP_FRAMEWORK, GAME_FRAMEWORK, RENDERER, PHYSICS, ECS, AUDIO, ANIMATION, NETWORKING, EDITOR, VISUAL_SCRIPTING, DCC_TOOL, ASSET_TOOL, SDK, LIBRARY, BUILD_TOOL, TEST_TOOL, AI_TOOL, SERVICE, GAME_PROJECT, SAMPLE lub ARCHIVE. Klasyfikacja wielokrotna jest dozwolona. Framework, biblioteka, renderer, gra demonstracyjna i pełny silnik nie mogą być wrzucane do jednej kategorii.
