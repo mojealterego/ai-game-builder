@@ -180,6 +180,36 @@ class ProvenanceTests(unittest.TestCase):
         payload["human_modifications"] = "not-a-list"
         self.assertFalse(build_provenance_entry(payload)["valid"])
 
+    def test_rejects_non_text_metadata_and_unbounded_modifications(self):
+        valid = {
+            "asset_id": "asset-01",
+            "source": "generated",
+            "license": "CC0",
+            "author": "artist",
+            "content_sha256": "a" * 64,
+        }
+        for field in ("tool", "prompt"):
+            payload = dict(valid)
+            payload[field] = {"unexpected": "object"}
+            with self.subTest(field=field):
+                self.assertFalse(build_provenance_entry(payload)["valid"])
+
+        payload = dict(valid)
+        payload["human_modifications"] = ["valid", 7]
+        self.assertFalse(build_provenance_entry(payload)["valid"])
+
+        payload = dict(valid)
+        payload["human_modifications"] = ["x" * 4097]
+        self.assertFalse(build_provenance_entry(payload)["valid"])
+
+        payload = dict(valid)
+        payload["source"] = "s" * 1025
+        self.assertFalse(build_provenance_entry(payload)["valid"])
+
+        payload = dict(valid)
+        payload["asset_id"] = "../escape"
+        self.assertFalse(build_provenance_entry(payload)["valid"])
+
 
 if __name__ == "__main__":
     unittest.main()
