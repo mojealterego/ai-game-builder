@@ -229,7 +229,11 @@ def _validate_schema(value: Any, schema: dict[str, Any], path: str = "arguments"
     elif expected_type == "integer":
         type_valid = isinstance(value, int) and not isinstance(value, bool)
     elif expected_type == "number":
-        type_valid = isinstance(value, (int, float)) and not isinstance(value, bool)
+        type_valid = (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and (not isinstance(value, float) or math.isfinite(value))
+        )
     elif expected_type == "boolean":
         type_valid = isinstance(value, bool)
     if not type_valid:
@@ -274,7 +278,8 @@ def _text_result(value: Any, *, is_error: bool = False) -> dict[str, Any]:
 
 def _discard_line_remainder(input_stream: TextIO, chunk: str) -> None:
     """Drain an oversized or invalid line without buffering its remainder."""
-    while chunk and not chunk.endswith("\n"):
+    while chunk and not chunk.endswith("
+"):
         chunk = input_stream.readline(_STDIO_CHUNK_CHARS)
 
 
@@ -298,7 +303,8 @@ def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
             return None, "too_large"
         chunks.append(chunk)
         total_bytes += chunk_bytes
-        if chunk.endswith("\n"):
+        if chunk.endswith("
+"):
             return "".join(chunks), None
 
 
@@ -390,8 +396,10 @@ def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | No
             else:
                 response = dispatch(message)
         if response is not None:
-            output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
+            output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "
+")
             output_stream.flush()
+
 
 def main() -> None:
     """Console entry point. Protocol output is stdout; diagnostics are stderr only."""

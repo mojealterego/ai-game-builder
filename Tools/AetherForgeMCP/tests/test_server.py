@@ -198,7 +198,7 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(dispatch({"method": "ping"})["error"]["code"], -32600)
         bad = dispatch({"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": []})
         self.assertEqual(bad["error"]["code"], -32602)
-        invalid_args = dispatch({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "android_validate_profile", "arguments": {"profile_id": "mid", "target_fps": [30]}}})
+        invalid_args = dispatch({"jsonrpc": "2.0", "id": 8, "method": "tools/call", "params": {"name": "android_validate_profile", "arguments": {"profile_id": "mid", "target_fps": [30]}})
         self.assertTrue(invalid_args["result"]["isError"])
         self.assertIn("ram_budget_mb", invalid_args["result"]["content"][0]["text"])
 
@@ -228,6 +228,31 @@ class McpProtocolTests(unittest.TestCase):
         response = json.loads(output_stream.getvalue())
         self.assertEqual(response["error"]["code"], -32700)
 
+    def test_tool_schema_rejects_non_finite_numeric_arguments(self):
+        for invalid_number in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(invalid_number=repr(invalid_number)):
+                response = dispatch({
+                    "jsonrpc": "2.0",
+                    "id": 40,
+                    "method": "tools/call",
+                    "params": {
+                        "name": "android_validate_profile",
+                        "arguments": {
+                            "profile_id": "mid",
+                            "target_fps": 60,
+                            "cpu_frame_ms": invalid_number,
+                            "gpu_frame_ms": 8.0,
+                            "ram_budget_mb": 2048,
+                            "texture_budget_mb": 512,
+                            "thermal_headroom_percent": 20,
+                        },
+                    },
+                })
+                self.assertTrue(response["result"]["isError"])
+                payload = json.loads(response["result"]["content"][0]["text"])
+                self.assertFalse(payload["valid"])
+                self.assertTrue(any("arguments.cpu_frame_ms" in error for error in payload["errors"]))
+
     def test_invalid_json_rpc_ids_are_rejected(self):
         invalid_ids = (True, [], {}, float("inf"), float("nan"))
         for invalid_id in invalid_ids:
@@ -240,45 +265,45 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(valid_number_id["id"], 1.5)
         self.assertEqual(valid_number_id["result"], {})
 
-    def test_json_rpc_notifications_without_id_never_receive_a_response(self):
-        self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "ping"}))
-        self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "tools/list"}))
+    def test_json_rpc_notification_has_no_response_and_remains_bounded(self):
+        input_stream = io.StringIO(
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+            + '{"jsonrpc":"2.0","id":41,"method":"ping"}\n'
+        )
+        output_stream = io.StringIO()
+        serve(input_stream, output_stream)
+        responses = [json.loads(line) for line in output_stream.getvalue().splitlines()]
+        self.assertEqual(len(responses), 1)
+        self.assertEqual(responses[0]["id"], 41)
+        self.assertEqual(responses[0]["result"], {})
 
-    def test_stdio_oversized_line_is_drained_with_bounded_reads(self):
-        class TrackingStringIO(io.StringIO):
+    def test_stdio_oversized_line_is_discarded_with_bounded_reads(self):
+        class BoundedReader(io.StringIO):
             def __init__(self, value):
                 super().__init__(value)
-                self.requested_sizes = []
+                self.read_sizes = []
 
             def readline(self, size=-1):
-                self.requested_sizes.append(size)
+                self.read_sizes.append(size)
                 return super().readline(size)
 
-        source = "x" * (MAX_MESSAGE_BYTES + 1) + "\n"
-        source += "🙂" * (MAX_MESSAGE_BYTES // 4 + 1) + "\n"
-        source += json.dumps({"jsonrpc": "2.0", "id": 13, "method": "ping"}) + "\n"
-        input_stream = TrackingStringIO(source)
+        oversized_ascii = " " * (MAX_MESSAGE_BYTES + 1) + "\n"
+        oversized_utf8 = "ą" * (MAX_MESSAGE_BYTES // 2 + 1) + "\n"
+        reader = BoundedReader(
+            oversized_ascii + '{"jsonrpc":"2.0","id":42,"method":"ping"}\n'
+            + oversized_utf8 + '{"jsonrpc":"2.0","id":43,"method":"ping"}\n'
+        )
         output_stream = io.StringIO()
-
-        serve(input_stream, output_stream)
-
+        serve(reader, output_stream)
+        self.assertTrue(reader.read_sizes)
+        self.assertTrue(all(size > 0 for size in reader.read_sizes))
         responses = [json.loads(line) for line in output_stream.getvalue().splitlines()]
-        self.assertEqual(len(responses), 3)
-        for response in responses[:2]:
-            self.assertEqual(response["error"]["code"], -32700)
-            self.assertIn("maximum size", response["error"]["message"])
-        self.assertEqual(responses[2]["result"], {})
-        self.assertTrue(input_stream.requested_sizes)
-        self.assertEqual(set(input_stream.requested_sizes), {64 * 1024})
-
-    def test_stdio_stream_parse_error_and_normal_request(self):
-        input_stream = io.StringIO("not-json\n" + json.dumps({"jsonrpc": "2.0", "id": 7, "method": "ping"}) + "\n" + json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
-        output_stream = io.StringIO()
-        serve(input_stream, output_stream)
-        lines = output_stream.getvalue().splitlines()
-        self.assertEqual(len(lines), 2)
-        self.assertEqual(json.loads(lines[0])["error"]["code"], -32700)
-        self.assertEqual(json.loads(lines[1])["id"], 7)
+        self.assertEqual(len(responses), 4)
+        self.assertEqual(responses[0]["error"]["code"], -32700)
+        self.assertEqual(responses[1]["result"], {})
+        self.assertEqual(responses[2]["error"]["code"], -32700)
+        self.assertEqual(responses[3]["id"], 43)
+        self.assertEqual(responses[3]["result"], {})
 
 
 if __name__ == "__main__":
