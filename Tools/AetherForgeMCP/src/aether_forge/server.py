@@ -86,15 +86,15 @@ TOOLS: list[dict[str, Any]] = [
         "name": "unity_inspect_project",
         "title": "Inspect Unity project",
         "description": "Read-only deterministic Unity inventory with hashes, GUID conflicts and missing references. No execution or writes.",
-        "inputSchema": {"type": "object", "required": ["root"], "properties": {"root": {"type": "string"}}, "additionalProperties": False},
+        "inputSchema": {"type": "object", "required": ["root"], "properties": {"root": {"type": "string", "maxLength": 4096}}, "additionalProperties": False},
     },
     {
         "name": "unity_plan_changes",
         "title": "Plan Unity changes (dry-run)",
         "description": "Validates an Assets-only change proposal. Never writes, deletes, imports or executes.",
         "inputSchema": {"type": "object", "required": ["root", "operations"], "properties": {
-            "root": {"type": "string"},
-            "operations": {"type": "array", "items": {"type": "object", "required": ["action", "path"], "properties": {
+            "root": {"type": "string", "maxLength": 4096},
+            "operations": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"type": "object", "required": ["action", "path"], "properties": {
                 "action": {"type": "string", "enum": ["create_asset", "replace_asset", "remove_asset"]},
                 "path": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
             }, "additionalProperties": False}}
@@ -109,8 +109,8 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["nodes"],
             "properties": {
                 "start_node": {"type": "string"},
-                "nodes": {"type": "array", "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": True}},
-                "edges": {"type": "array", "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string"}, "target": {"type": "string"}}, "additionalProperties": True}},
+                "nodes": {"type": "array", "minItems": 1, "maxItems": 50000, "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": True}},
+                "edges": {"type": "array", "maxItems": 50000, "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string"}, "target": {"type": "string"}}, "additionalProperties": True}},
             },
             "additionalProperties": False,
         },
@@ -144,7 +144,7 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Build asset provenance record",
         "description": "Creates a canonical SHA-256-hashed provenance record in memory. It does not write files or certify legal ownership.",
         "inputSchema": {"type": "object", "required": ["asset_id", "source", "license", "author", "content_sha256"], "properties": {
-            "asset_id": {"type": "string"}, "source": {"type": "string"}, "license": {"type": "string"}, "author": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "tool": {"type": "string"}, "prompt": {"type": "string"}, "human_modifications": {"type": "array", "items": {"type": "string"}}
+            "asset_id": {"type": "string"}, "source": {"type": "string"}, "license": {"type": "string"}, "author": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "tool": {"type": "string"}, "prompt": {"type": "string"}, "human_modifications": {"type": "array", "maxItems": 50000, "items": {"type": "string", "maxLength": 4096}}
         }, "additionalProperties": False},
     },
 ]
@@ -252,9 +252,22 @@ def _validate_schema(value: Any, schema: dict[str, Any], path: str = "arguments"
                     errors.append(f"{path}.{key} nie jest dozwolone.")
                 continue
             errors.extend(_validate_schema(child, properties[key], f"{path}.{key}"))
-    if isinstance(value, list) and isinstance(schema.get("items"), dict):
-        for index, child in enumerate(value):
-            errors.extend(_validate_schema(child, schema["items"], f"{path}[{index}]"))
+    if isinstance(value, str):
+        if "minLength" in schema and len(value) < schema["minLength"]:
+            errors.append(f"{path} jest krótsze niż minLength.")
+        if "maxLength" in schema and len(value) > schema["maxLength"]:
+            errors.append(f"{path} przekracza maxLength.")
+        if errors:
+            return errors
+    if isinstance(value, list):
+        if "minItems" in schema and len(value) < schema["minItems"]:
+            errors.append(f"{path} ma mniej elementów niż minItems.")
+        if "maxItems" in schema and len(value) > schema["maxItems"]:
+            errors.append(f"{path} przekracza maxItems.")
+            return errors
+        if isinstance(schema.get("items"), dict):
+            for index, child in enumerate(value):
+                errors.extend(_validate_schema(child, schema["items"], f"{path}[{index}]"))
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         if "minimum" in schema and value < schema["minimum"]:
             errors.append(f"{path} jest mniejsze niż minimum.")
