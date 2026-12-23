@@ -228,6 +228,25 @@ class McpProtocolTests(unittest.TestCase):
         response = json.loads(output_stream.getvalue())
         self.assertEqual(response["error"]["code"], -32700)
 
+    def test_json_rpc_rejects_non_object_or_array_params(self):
+        for invalid_params in ("invalid", 1, 1.5, True, None):
+            with self.subTest(invalid_params=repr(invalid_params)):
+                response = dispatch({
+                    "jsonrpc": "2.0",
+                    "id": 50,
+                    "method": "ping",
+                    "params": invalid_params,
+                })
+                self.assertEqual(response["error"]["code"], -32600)
+
+        array_params = dispatch({
+            "jsonrpc": "2.0",
+            "id": 51,
+            "method": "ping",
+            "params": [],
+        })
+        self.assertEqual(array_params["result"], {})
+
     def test_tool_schema_rejects_non_finite_numeric_arguments(self):
         for invalid_number in (float("nan"), float("inf"), float("-inf")):
             with self.subTest(invalid_number=repr(invalid_number)):
