@@ -335,6 +335,9 @@ def dispatch(message: Any) -> dict[str, Any] | None:
     def reply(payload: dict[str, Any]) -> dict[str, Any] | None:
         return None if is_notification else payload
 
+    if "params" in message and not isinstance(params, (dict, list)):
+        return reply(_rpc_error(request_id, -32600, "Invalid request parameters"))
+
     if method.startswith("notifications/"):
         return None
     if method == "initialize":
