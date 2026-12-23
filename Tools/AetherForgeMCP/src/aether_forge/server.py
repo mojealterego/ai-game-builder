@@ -32,6 +32,7 @@ from .domain import (
 
 PROTOCOL_VERSION = "2025-11-25"
 MAX_MESSAGE_BYTES = MAX_DOCUMENT_BYTES + 1_048_576
+_STDIO_CHUNK_CHARS = 64 * 1024
 
 _UNITY_FILESYSTEM_ADAPTER = FilesystemUnityProjectAdapter()
 UNITY_PROJECT_PORT = UnityProjectPort(
@@ -271,6 +272,36 @@ def _text_result(value: Any, *, is_error: bool = False) -> dict[str, Any]:
     return result
 
 
+def _discard_line_remainder(input_stream: TextIO, chunk: str) -> None:
+    """Drain an oversized or invalid line without buffering its remainder."""
+    while chunk and not chunk.endswith("\n"):
+        chunk = input_stream.readline(_STDIO_CHUNK_CHARS)
+
+
+def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
+    """Read one UTF-8 line with a bounded buffer and a strict byte limit."""
+    chunks: list[str] = []
+    total_bytes = 0
+    while True:
+        chunk = input_stream.readline(_STDIO_CHUNK_CHARS)
+        if not chunk:
+            if not chunks:
+                return None, None
+            return "".join(chunks), None
+        try:
+            chunk_bytes = len(chunk.encode("utf-8", errors="strict"))
+        except UnicodeEncodeError:
+            _discard_line_remainder(input_stream, chunk)
+            return None, "invalid_utf8"
+        if total_bytes + chunk_bytes > MAX_MESSAGE_BYTES:
+            _discard_line_remainder(input_stream, chunk)
+            return None, "too_large"
+        chunks.append(chunk)
+        total_bytes += chunk_bytes
+        if chunk.endswith("\n"):
+            return "".join(chunks), None
+
+
 def dispatch(message: Any) -> dict[str, Any] | None:
     """Handle one decoded JSON-RPC message. Notifications return None."""
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
@@ -282,67 +313,72 @@ def dispatch(message: Any) -> dict[str, Any] | None:
     if not isinstance(method, str):
         return _rpc_error(request_id, -32600, "Missing method")
 
+    is_notification = "id" not in message
+
+    def reply(payload: dict[str, Any]) -> dict[str, Any] | None:
+        return None if is_notification else payload
+
     if method.startswith("notifications/"):
         return None
     if method == "initialize":
         requested = params.get("protocolVersion") if isinstance(params, dict) else None
-        return _rpc_result(request_id, {
+        return reply(_rpc_result(request_id, {
             "protocolVersion": requested if requested == PROTOCOL_VERSION else PROTOCOL_VERSION,
             "capabilities": {"tools": {"listChanged": False}},
             "serverInfo": {"name": "aether-forge-mcp", "version": __version__},
             "instructions": "AETHER-FORGE deterministic validation core. Engine writes and arbitrary code execution are not exposed.",
-        })
+        }))
     if method == "ping":
-        return _rpc_result(request_id, {})
+        return reply(_rpc_result(request_id, {}))
     if method == "tools/list":
-        return _rpc_result(request_id, {"tools": TOOLS})
+        return reply(_rpc_result(request_id, {"tools": TOOLS}))
     if method == "tools/call":
         if not isinstance(params, dict):
-            return _rpc_error(request_id, -32602, "params must be an object")
+            return reply(_rpc_error(request_id, -32602, "params must be an object"))
         name = params.get("name")
         arguments = params.get("arguments", {})
         if not isinstance(name, str) or name not in _TOOL_FUNCTIONS:
-            return _rpc_result(request_id, _text_result({"error": "Unknown tool", "allowed_tools": sorted(_TOOL_FUNCTIONS)}, is_error=True))
+            return reply(_rpc_result(request_id, _text_result({"error": "Unknown tool", "allowed_tools": sorted(_TOOL_FUNCTIONS)}, is_error=True)))
         if not isinstance(arguments, dict):
-            return _rpc_result(request_id, _text_result({"error": "Tool arguments must be an object"}, is_error=True))
+            return reply(_rpc_result(request_id, _text_result({"error": "Tool arguments must be an object"}, is_error=True)))
         tool_definition = next(tool for tool in TOOLS if tool["name"] == name)
         schema_errors = _validate_schema(arguments, tool_definition["inputSchema"])
         if schema_errors:
-            return _rpc_result(request_id, _text_result({"valid": False, "errors": schema_errors}, is_error=True))
+            return reply(_rpc_result(request_id, _text_result({"valid": False, "errors": schema_errors}, is_error=True)))
         try:
             value = _TOOL_FUNCTIONS[name](arguments)
         except (TypeError, ValueError, KeyError, OverflowError) as exc:
-            return _rpc_result(request_id, _text_result({"error": "Invalid tool arguments", "detail": str(exc)}, is_error=True))
-        return _rpc_result(request_id, _text_result(value, is_error=value.get("valid") is False))
-    return _rpc_error(request_id, -32601, f"Method not found: {method}")
+            return reply(_rpc_result(request_id, _text_result({"error": "Invalid tool arguments", "detail": str(exc)}, is_error=True)))
+        return reply(_rpc_result(request_id, _text_result(value, is_error=value.get("valid") is False)))
+    return reply(_rpc_error(request_id, -32601, f"Method not found: {method}"))
 
 
 def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | None = None) -> None:
-    """Serve newline-delimited JSON-RPC messages over stdio."""
-    for raw_line in input_stream:
-        try:
-            raw_size = len(raw_line.encode("utf-8", errors="strict"))
-        except UnicodeEncodeError:
+    """Serve newline-delimited JSON-RPC messages over stdio with bounded input reads."""
+    while True:
+        raw_line, read_error = _read_bounded_line(input_stream)
+        if raw_line is None and read_error is None:
+            return
+        if read_error == "invalid_utf8":
             response = _rpc_error(None, -32700, "Input is not valid UTF-8 text")
+        elif read_error == "too_large":
+            response = _rpc_error(None, -32700, "Message exceeds maximum size")
         else:
-            if raw_size > MAX_MESSAGE_BYTES:
-                response = _rpc_error(None, -32700, "Message exceeds maximum size")
+            assert raw_line is not None
+            try:
+                message = json.loads(
+                    raw_line,
+                    object_pairs_hook=_unique_rpc_object,
+                    parse_constant=_reject_json_constant,
+                    parse_float=_finite_json_float,
+                )
+            except (json.JSONDecodeError, RecursionError, ValueError):
+                response = _rpc_error(None, -32700, "Parse error, duplicate keys, non-finite number or excessive nesting")
             else:
-                try:
-                    message = json.loads(
-                        raw_line,
-                        object_pairs_hook=_unique_rpc_object,
-                        parse_constant=_reject_json_constant,
-                        parse_float=_finite_json_float,
-                    )
-                except (json.JSONDecodeError, RecursionError, ValueError):
-                    response = _rpc_error(None, -32700, "Parse error, duplicate keys, non-finite number or excessive nesting")
-                else:
-                    response = dispatch(message)
+                response = dispatch(message)
         if response is not None:
             output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
             output_stream.flush()
-
 
 def main() -> None:
     """Console entry point. Protocol output is stdout; diagnostics are stderr only."""
