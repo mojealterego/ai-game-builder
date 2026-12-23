@@ -11,6 +11,7 @@ from typing import Any
 
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_ASSET_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _ALLOWED_NODE_KINDS = {"start", "scene", "ending"}
 _ALLOWED_NORMAL_CONVENTIONS = {"opengl", "directx"}
 
@@ -271,37 +272,55 @@ def preflight_asset(payload: Any) -> dict[str, Any]:
 
 
 def build_provenance_entry(payload: Any) -> dict[str, Any]:
-    """Build a canonical provenance record without writing to disk or claiming authorship."""
+    """Build a bounded canonical provenance record without disk or authorship side effects."""
     if not isinstance(payload, dict):
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."]}
 
     errors: list[str] = []
-    required_text = ("asset_id", "source", "license", "author")
-    for key in required_text:
+    asset_id = payload.get("asset_id")
+    if not isinstance(asset_id, str) or _ASSET_ID_RE.fullmatch(asset_id) is None:
+        errors.append("asset_id musi być kanonicznym identyfikatorem IR.")
+
+    text_limits = {"source": 1024, "license": 1024, "author": 1024}
+    normalized_text: dict[str, str] = {}
+    for key, maximum in text_limits.items():
         value = payload.get(key)
-        if not isinstance(value, str) or not value.strip():
-            errors.append(f"{key} musi być niepustym tekstem.")
+        if not isinstance(value, str) or not value.strip() or len(value) > maximum:
+            errors.append(f"{key} musi być niepustym tekstem o maksymalnej długości {maximum}.")
+        else:
+            normalized_text[key] = value.strip()
 
     content_sha256 = payload.get("content_sha256")
     if not isinstance(content_sha256, str) or not _SHA256_RE.fullmatch(content_sha256):
         errors.append("content_sha256 musi być 64-znakowym SHA-256 w zapisie hex.")
 
+    tool = payload.get("tool", "manual")
+    if not isinstance(tool, str) or not tool.strip() or len(tool) > 256:
+        errors.append("tool musi być niepustym tekstem o maksymalnej długości 256.")
+
+    prompt = payload.get("prompt", "")
+    if not isinstance(prompt, str) or len(prompt) > 32768:
+        errors.append("prompt musi być tekstem o maksymalnej długości 32768.")
+
+    human_modifications = payload.get("human_modifications", [])
+    if (
+        not isinstance(human_modifications, list)
+        or len(human_modifications) > 50000
+        or any(not isinstance(item, str) or len(item) > 4096 for item in human_modifications)
+    ):
+        errors.append("human_modifications musi być tablicą maksymalnie 50000 tekstów o długości do 4096.")
+
     if errors:
         return {"valid": False, "errors": errors}
 
     entry = {
-        "asset_id": payload["asset_id"].strip(),
-        "source": payload["source"].strip(),
-        "license": payload["license"].strip(),
-        "author": payload["author"].strip(),
+        "asset_id": asset_id,
+        **normalized_text,
         "content_sha256": content_sha256,
-        "tool": str(payload.get("tool", "manual")),
-        "prompt": str(payload.get("prompt", "")),
-        "human_modifications": payload.get("human_modifications", []),
+        "tool": tool.strip(),
+        "prompt": prompt,
+        "human_modifications": list(human_modifications),
     }
-    if not isinstance(entry["human_modifications"], list):
-        return {"valid": False, "errors": ["human_modifications musi być tablicą."]}
-
     canonical = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
     return {"valid": True, "entry": entry, "entry_sha256": digest}
