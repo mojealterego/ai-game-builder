@@ -31,6 +31,11 @@ MAX_COLLECTION_ITEMS = 50_000
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _MEDIA_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
+_ASSET_URI_RE = re.compile(
+    r"^(?:asset|https|ipfs)://(?![^/?#]*@)[A-Za-z0-9._~:%\\-\\[\\]]+(?::[0-9]+)?"
+    r"(?:/[A-Za-z0-9._~!_MEDIA_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
+'()*+,;=:@%/\\-]*)?$"
+)
 _COMPONENT_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 _PARAMETER_TYPES = {"string", "integer", "number", "boolean", "object", "array", "json"}
 _PORT_TYPES = {"flow", "any", "null", "boolean", "integer", "number", "string", "object", "array", "json"}
@@ -954,7 +959,9 @@ def validate_document(document: Any) -> dict[str, Any]:
                         has_credentials = True
                     uri_has_controls = any(ord(character) <= 32 or ord(character) == 127 for character in uri)
                     if (
-                        scheme not in {"asset", "https", "ipfs"}
+                        len(uri) > 4096
+                        or _ASSET_URI_RE.fullmatch(uri) is None
+                        or scheme not in {"asset", "https", "ipfs"}
                         or not authority
                         or not hostname
                         or raw_scheme != scheme
