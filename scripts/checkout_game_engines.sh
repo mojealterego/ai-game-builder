@@ -8,7 +8,7 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || {
 cd "$ROOT"
 
 EXPECTED=63
-CONFIGURED="$(git config --file .gitmodules --get-regexp '^submodule\\..*\\.path$' | wc -l | tr -d ' ')"
+CONFIGURED="$(git config --file .gitmodules --get-regexp '^submodule\..*\.path$' | wc -l | tr -d ' ')"
 if [[ "$CONFIGURED" != "$EXPECTED" ]]; then
   echo "Expected $EXPECTED engine submodules, found $CONFIGURED." >&2
   exit 3
@@ -24,15 +24,15 @@ git submodule sync --recursive
 git submodule update --init --recursive --jobs "$JOBS"
 
 STATUS="$(git submodule status --recursive)"
-ACTUAL="$(printf '%s\\n' "$STATUS" | sed '/^$/d' | wc -l | tr -d ' ')"
+ACTUAL="$(printf '%s\n' "$STATUS" | sed '/^$/d' | wc -l | tr -d ' ')"
 if [[ "$ACTUAL" -lt "$EXPECTED" ]]; then
   echo "Only $ACTUAL of $EXPECTED top-level engine submodules were materialized." >&2
   exit 5
 fi
 
-if printf '%s\\n' "$STATUS" | grep -Eq '^[-+U]'; then
+if printf '%s\n' "$STATUS" | grep -Eq '^[-+U]'; then
   echo "One or more submodules are not at their pinned commit or have conflicts." >&2
-  printf '%s\\n' "$STATUS" >&2
+  printf '%s\n' "$STATUS" >&2
   exit 6
 fi
 
