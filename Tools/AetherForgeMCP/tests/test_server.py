@@ -228,6 +228,46 @@ class McpProtocolTests(unittest.TestCase):
         response = json.loads(output_stream.getvalue())
         self.assertEqual(response["error"]["code"], -32700)
 
+    def test_tool_schemas_enforce_string_and_collection_limits(self):
+        long_root = dispatch({
+            "jsonrpc": "2.0",
+            "id": 60,
+            "method": "tools/call",
+            "params": {
+                "name": "unity_inspect_project",
+                "arguments": {"root": "x" * 4097},
+            },
+        })
+        self.assertTrue(long_root["result"]["isError"])
+        self.assertIn("maxLength", long_root["result"]["content"][0]["text"])
+
+        empty_operations = dispatch({
+            "jsonrpc": "2.0",
+            "id": 61,
+            "method": "tools/call",
+            "params": {
+                "name": "unity_plan_changes",
+                "arguments": {"root": "/not/read", "operations": []},
+            },
+        })
+        self.assertTrue(empty_operations["result"]["isError"])
+        self.assertIn("minItems", empty_operations["result"]["content"][0]["text"])
+
+        too_many_operations = dispatch({
+            "jsonrpc": "2.0",
+            "id": 62,
+            "method": "tools/call",
+            "params": {
+                "name": "unity_plan_changes",
+                "arguments": {
+                    "root": "/not/read",
+                    "operations": [{"action": "remove_asset", "path": "Assets/file.asset"}] * 1001,
+                },
+            },
+        })
+        self.assertTrue(too_many_operations["result"]["isError"])
+        self.assertIn("maxItems", too_many_operations["result"]["content"][0]["text"])
+
     def test_json_rpc_rejects_non_object_or_array_params(self):
         for invalid_params in ("invalid", 1, 1.5, True, None):
             with self.subTest(invalid_params=repr(invalid_params)):
