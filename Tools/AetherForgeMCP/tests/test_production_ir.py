@@ -374,8 +374,20 @@ class CanonicalSchemaTests(unittest.TestCase):
         )
         for uri in accepted:
             self.assertIsNotNone(re.fullmatch(pattern, uri), uri)
+            document = valid_document()
+            document["asset_refs"][0]["uri"] = uri
+            self.assertTrue(validate_document(document)["valid"], uri)
         for uri in rejected:
             self.assertIsNone(re.fullmatch(pattern, uri), uri)
+            document = valid_document()
+            document["asset_refs"][0]["uri"] = uri
+            self.assertFalse(validate_document(document)["valid"], uri)
+
+        oversized_uri = "asset://" + ("a" * 4100)
+        document = valid_document()
+        document["asset_refs"][0]["uri"] = oversized_uri
+        self.assertFalse(validate_document(document)["valid"])
+        self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in validate_document(document)["errors"]))
 
     def test_published_schema_declares_runtime_collection_limits(self):
         schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
