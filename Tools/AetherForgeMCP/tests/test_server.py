@@ -268,6 +268,36 @@ class McpProtocolTests(unittest.TestCase):
         self.assertTrue(too_many_operations["result"]["isError"])
         self.assertIn("maxItems", too_many_operations["result"]["content"][0]["text"])
 
+        long_asset_path = dispatch({
+            "jsonrpc": "2.0",
+            "id": 63,
+            "method": "tools/call",
+            "params": {
+                "name": "unity_plan_changes",
+                "arguments": {
+                    "root": "/not/read",
+                    "operations": [{"action": "remove_asset", "path": "Assets/" + ("x" * 4090)}],
+                },
+            },
+        })
+        self.assertTrue(long_asset_path["result"]["isError"])
+        self.assertIn("maxLength", long_asset_path["result"]["content"][0]["text"])
+
+        long_graph_node_id = dispatch({
+            "jsonrpc": "2.0",
+            "id": 64,
+            "method": "tools/call",
+            "params": {
+                "name": "narrative_validate_graph",
+                "arguments": {
+                    "nodes": [{"id": "n" * 129, "kind": "start"}],
+                    "edges": [],
+                },
+            },
+        })
+        self.assertTrue(long_graph_node_id["result"]["isError"])
+        self.assertIn("maxLength", long_graph_node_id["result"]["content"][0]["text"])
+
     def test_json_rpc_rejects_non_object_or_array_params(self):
         for invalid_params in ("invalid", 1, 1.5, True, None):
             with self.subTest(invalid_params=repr(invalid_params)):
