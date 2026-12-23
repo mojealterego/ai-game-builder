@@ -243,6 +243,7 @@ class McpProtocolTests(unittest.TestCase):
                 return super().readline(size)
 
         source = "x" * (MAX_MESSAGE_BYTES + 1) + "\n"
+        source += "🙂" * (MAX_MESSAGE_BYTES // 4 + 1) + "\n"
         source += json.dumps({"jsonrpc": "2.0", "id": 13, "method": "ping"}) + "\n"
         input_stream = TrackingStringIO(source)
         output_stream = io.StringIO()
@@ -250,10 +251,11 @@ class McpProtocolTests(unittest.TestCase):
         serve(input_stream, output_stream)
 
         responses = [json.loads(line) for line in output_stream.getvalue().splitlines()]
-        self.assertEqual(len(responses), 2)
-        self.assertEqual(responses[0]["error"]["code"], -32700)
-        self.assertIn("maximum size", responses[0]["error"]["message"])
-        self.assertEqual(responses[1]["result"], {})
+        self.assertEqual(len(responses), 3)
+        for response in responses[:2]:
+            self.assertEqual(response["error"]["code"], -32700)
+            self.assertIn("maximum size", response["error"]["message"])
+        self.assertEqual(responses[2]["result"], {})
         self.assertTrue(input_stream.requested_sizes)
         self.assertEqual(set(input_stream.requested_sizes), {64 * 1024})
 
