@@ -334,6 +334,22 @@ class NarrativeIRModelTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             NarrativeGraphIR.from_record(record)
 
+    def test_narrative_ir_record_rejects_non_string_keys_deterministically(self):
+        record = valid_document()["graphs"][0]
+        record["nodes"][0][1] = "unexpected-integer-key"
+        with self.assertRaisesRegex(ValueError, "keys must be strings"):
+            NarrativeGraphIR.from_record(record)
+
+    def test_narrative_graph_constructor_rejects_empty_nodes(self):
+        with self.assertRaisesRegex(ValueError, "non-empty tuple"):
+            NarrativeGraphIR(
+                id="graph-empty",
+                scene_id="scene-main",
+                start_node_id="node-start",
+                nodes=(),
+                edges=(),
+            )
+
     def test_narrative_edge_requires_all_typed_identifiers(self):
         with self.assertRaises(ValueError):
             NarrativeEdgeIR("edge-x", "start", "", "end", "in")
