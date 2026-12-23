@@ -386,8 +386,9 @@ class CanonicalSchemaTests(unittest.TestCase):
         oversized_uri = "asset://" + ("a" * 4100)
         document = valid_document()
         document["asset_refs"][0]["uri"] = oversized_uri
-        self.assertFalse(validate_document(document)["valid"])
-        self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in validate_document(document)["errors"]))
+        result = validate_document(document)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]))
 
     def test_published_schema_declares_runtime_collection_limits(self):
         schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
@@ -411,6 +412,7 @@ class CanonicalSchemaTests(unittest.TestCase):
         self.assertIn("idempotency_key", schema["$defs"]["AgentTask"]["required"])
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["cycle_policy"]["enum"], ["forbidden", "allowed"])
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["nodes"]["minItems"], 1)
+        self.assertEqual(schema["$defs"]["AssetRef"]["properties"]["uri"]["maxLength"], 4096)
 
     def test_valid_document_has_expected_record_counts(self):
         result = validate_document(valid_document())
