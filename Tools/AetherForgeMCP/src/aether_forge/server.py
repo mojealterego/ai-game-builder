@@ -278,8 +278,7 @@ def _text_result(value: Any, *, is_error: bool = False) -> dict[str, Any]:
 
 def _discard_line_remainder(input_stream: TextIO, chunk: str) -> None:
     """Drain an oversized or invalid line without buffering its remainder."""
-    while chunk and not chunk.endswith("
-"):
+    while chunk and not chunk.endswith("\n"):
         chunk = input_stream.readline(_STDIO_CHUNK_CHARS)
 
 
@@ -303,8 +302,7 @@ def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
             return None, "too_large"
         chunks.append(chunk)
         total_bytes += chunk_bytes
-        if chunk.endswith("
-"):
+        if chunk.endswith("\n"):
             return "".join(chunks), None
 
 
@@ -396,10 +394,8 @@ def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | No
             else:
                 response = dispatch(message)
         if response is not None:
-            output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "
-")
+            output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
             output_stream.flush()
-
 
 def main() -> None:
     """Console entry point. Protocol output is stdout; diagnostics are stderr only."""
