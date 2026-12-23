@@ -29,6 +29,28 @@ Poniższe źródła stanowią wymagane wejścia do discovery i normalizacji kata
 - GitHub — Game Engines: https://github.com/collections/game-engines
 - Wszystkie kolekcje i powiązane listy odkryte podczas przeglądu powyższych źródeł, w tym odnośniki do repozytoriów, organizacji, dokumentacji i alternatywnych list.
 
+
+### 0.1.1 Wyniki odczytu wskazanych źródeł (2026-12-23)
+
+Zapis poniżej jest snapshotem discovery, a nie deklaracją ukończonej integracji. Daty modyfikacji odnoszą się do odczytanych plików źródłowych:
+
+| Źródło | Odczytane dane | Wstępny wynik | Uwagi |
+|---|---|---:|---|
+| GitHub `collections/javascript-game-engines` | `index.md`, zmodyfikowany 2026-01-27 | 24 unikalne wpisy | Lista obejmuje silniki i frameworki JavaScript/HTML5; wymaga klasyfikacji capability i stanu utrzymania. |
+| GitHub `collections/game-engines` | `index.md`, zmodyfikowany 2026-11-16 | 64 wpisy / 63 unikalne repozytoria | `stride3d/stride` występuje dwa razy. Wszystkie 63 repozytoria są już ujęte w rejestrze submodułów wcześniejszej inwentaryzacji; nie dodawać duplikatów. |
+| `redorav/public_source_engines` | `README.md`, zmodyfikowany 2026-08-23 | 73 wiersze kategorii: 20 Team Engines, 44 Solo Engines, 9 Rendering Engines | Źródło jawnie ostrzega, że public source nie oznacza open source/free ani prawa do dowolnego użycia. Rendererów nie klasyfikować jako pełnych silników. Wpisy obejmują m.in. Unreal, CRYENGINE, The Forge, Armory, NeoAxis, U3D, Dagor, Wicked Engine, Hazel, Spartan Engine, rbfx, Lumix, Ogre Next, bgfx, Diligent, Magnum, Veldrid i Nabla. |
+| `pauliver/Awesome-Games` | `README.md`, zmodyfikowany 2021-01-19 | 33 ścieżki GitHub | To starsza lista mieszająca organizacje, platformy, middleware, firmy, archiwa i repozytoria; wymaga odświeżenia. Nie traktować każdego wpisu jako silnika ani bezpośredniej zależności źródłowej. Zawiera m.in. Epic Games, Unity Technologies, CRYTEK, AWS/Lumberyard, Defold, id Software, Cocos, Godot, GarageGames, Sony, Nintendo, Microsoft, Meta/Oculus, Magic Leap, SpatialOS i PlayFab. |
+| GitHub `collections/` | aktualny listing API odczytany 2026-12-23 | 114 kolekcji tematycznych | To indeks kategorii, nie katalog wyłącznie game-dev. Do Game Buildera wybrano kategorie związane z produkcją gier/aplikacji i narzędziami deweloperskimi. |
+
+**Kategorie z głównego indeksu Collections uwzględnione w discovery (32):** `ai-agents`, `ai-model-zoos`, `algorithms-and-data-structures`, `css-frameworks`, `demo-sources`, `design-essentials`, `devops-tools`, `devsecops`, `fantasy-consoles`, `front-end-javascript-frameworks`, `game-engines`, `github-copilot-sdk-contest-winners`, `internal-tools`, `javascript-game-engines`, `javascript-state-management`, `machine-learning`, `nextjs-blog-templates`, `open-source-mlops`, `opensource-testing`, `pixel-art-tools`, `platform-engineering`, `playdate-rust`, `programming-languages`, `productivity-tools`, `react-ui`, `software-development-tools`, `static-site-generators`, `text-editors`, `tools-for-open-source`, `voxel-editors`, `web-accessibility`, `web-games`.
+
+**Konsekwencje dla rejestru:**
+- każdy wpis z list ma być normalizowany do kanonicznego owner/repository, ale trzeba zachować wpisy będące samą organizacją, platformą, dokumentacją, grą demonstracyjną, usługą lub zewnętrznym URL jako odrębne typy rekordów;
+- listy nie są źródłem praw do redystrybucji. W szczególności `public_source_engines` wyraźnie rozróżnia publiczną dostępność kodu od open-source i darmowego użycia; wymagane jest osobne sprawdzenie LICENSE, warunków komercyjnych, znaków towarowych i zależności;
+- wpis z GitHub Collection nie gwarantuje aktualności, utrzymania ani buildowalności. Wymaga kontroli archiwizacji, ostatniej aktywności, release, toolchainu, submodułów, Git LFS i testów reprodukowalnego builda;
+- źródła historyczne, archiwalne, prywatne lub wymagające akceptacji/licencji mogą pozostać w katalogu `CATALOG_ONLY`, `ARCHIVED` albo `BLOCKED`; nie wolno obchodzić ograniczeń dostępu ani kopiować ich kodu bez praw;
+- powyższe liczby opisują odczytane listy i nie są liczbą zintegrowanych, sklonowanych, zbudowanych ani przetestowanych projektów.
+
 Każde źródło należy odczytać z jego aktualnej gałęzi/rewizji, zapisać datę i commit/wersję, zachować oryginalny URL oraz przejść po odnośnikach do repozytoriów. Należy stronicować wyniki API, wykrywać duplikaty po kanonicznym owner/repository i uwzględniać aliasy, zmiany nazw, fork/fork-parent oraz repozytoria przeniesione. Nie wolno uznawać samego tytułu kolekcji ani opisu README za dowód możliwości technicznych.
 
 ### 0.2 Obowiązkowa klasyfikacja i rejestr integracji
