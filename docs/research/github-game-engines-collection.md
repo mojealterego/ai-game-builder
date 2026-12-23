@@ -99,4 +99,4 @@ Kolejność odzwierciedla plik źródłowy. Nazwy repozytoriów są linkami do u
 
 ## Granice tego wpisu
 
-To jest inwentaryzacja źródła i rozszerzenie backlogu AEF-012, nie wykonana integracja 63 silników. Nie zmienia aktywnego etapu AEF-003 ani kryteriów jego zamknięcia.
+To jest inwentaryzacja źródła i rejestr kandydatów. Wszystkie 63 unikalne repozytoria zostały zarejestrowane w `main` jako przypięte Git submodules: gitlinki `160000` w `ThirdParty/GameEngines/<owner>/<repository>` oraz odpowiadające im sekcje `.gitmodules`. Piny commitów znajdują się w `docs/research/game-engine-submodule-lock.json`. Pełne drzewa źródeł materializuje `scripts/checkout_game_engines.sh` lub `git submodule update --init --recursive`; wpisy nie kopiują blobów upstream do głównego object database AETHER-FORGE. To jest rzeczywista integracja źródeł przez mechanizm Git, ale nie 63 gotowe adaptery wykonawcze. Nie zmienia kryteriów zamknięcia AEF-003.
