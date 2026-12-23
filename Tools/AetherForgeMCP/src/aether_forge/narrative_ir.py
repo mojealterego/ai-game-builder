@@ -129,6 +129,8 @@ def _freeze_json_document(value: Any, *, path: str) -> Mapping[str, Any]:
 def _require_mapping(value: Any, field_name: str, allowed: set[str], required: set[str]) -> Mapping[str, Any]:
     if not isinstance(value, Mapping):
         raise ValueError(f"{field_name} must be an object.")
+    if any(not isinstance(key, str) for key in value):
+        raise ValueError(f"{field_name} keys must be strings.")
     missing = required - set(value)
     unknown = set(value) - allowed
     if missing:
@@ -278,8 +280,16 @@ class NarrativeGraphIR:
         _require_id(self.start_node_id, "NarrativeGraphIR.start_node_id")
         if not isinstance(self.cycle_policy, str) or self.cycle_policy not in _CYCLE_POLICIES:
             raise ValueError("NarrativeGraphIR.cycle_policy must be forbidden or allowed.")
-        if not isinstance(self.nodes, tuple) or len(self.nodes) > _MAX_NARRATIVE_ITEMS or any(not isinstance(node, NarrativeNodeIR) for node in self.nodes):
-            raise ValueError(f"NarrativeGraphIR.nodes must be a tuple of at most {_MAX_NARRATIVE_ITEMS} NarrativeNodeIR values.")
+        if (
+            not isinstance(self.nodes, tuple)
+            or not self.nodes
+            or len(self.nodes) > _MAX_NARRATIVE_ITEMS
+            or any(not isinstance(node, NarrativeNodeIR) for node in self.nodes)
+        ):
+            raise ValueError(
+                f"NarrativeGraphIR.nodes must be a non-empty tuple of at most "
+                f"{_MAX_NARRATIVE_ITEMS} NarrativeNodeIR values."
+            )
         if not isinstance(self.edges, tuple) or len(self.edges) > _MAX_NARRATIVE_ITEMS or any(not isinstance(edge, NarrativeEdgeIR) for edge in self.edges):
             raise ValueError(f"NarrativeGraphIR.edges must be a tuple of at most {_MAX_NARRATIVE_ITEMS} NarrativeEdgeIR values.")
         if len({node.id for node in self.nodes}) != len(self.nodes):
