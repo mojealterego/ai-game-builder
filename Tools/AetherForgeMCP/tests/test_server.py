@@ -228,6 +228,18 @@ class McpProtocolTests(unittest.TestCase):
         response = json.loads(output_stream.getvalue())
         self.assertEqual(response["error"]["code"], -32700)
 
+    def test_invalid_json_rpc_ids_are_rejected(self):
+        invalid_ids = (True, [], {}, float("inf"), float("nan"))
+        for invalid_id in invalid_ids:
+            with self.subTest(invalid_id=invalid_id):
+                response = dispatch({"jsonrpc": "2.0", "id": invalid_id, "method": "ping"})
+                self.assertEqual(response["error"]["code"], -32600)
+                self.assertIsNone(response["id"])
+
+        valid_number_id = dispatch({"jsonrpc": "2.0", "id": 1.5, "method": "ping"})
+        self.assertEqual(valid_number_id["id"], 1.5)
+        self.assertEqual(valid_number_id["result"], {})
+
     def test_json_rpc_notifications_without_id_never_receive_a_response(self):
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "ping"}))
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "tools/list"}))
