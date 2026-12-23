@@ -1201,7 +1201,15 @@ def import_aef001_validation_payloads(base_document: Any, payloads: Any) -> dict
         "narrative_graphs", "world_sectors", "android_profiles",
         "asset_preflights", "provenance_entries",
     }
-    unknown_sections = sorted(set(payloads) - allowed_sections)
+    non_string_sections = [key for key in payloads if not isinstance(key, str)]
+    if non_string_sections:
+        raise IRValidationError([{
+            "code": "invalid_aef001_section_key",
+            "path": "$",
+            "message": "AEF-001 section names must be strings.",
+        }])
+
+    unknown_sections = sorted(key for key in payloads if key not in allowed_sections)
     if unknown_sections:
         raise IRValidationError([{
             "code": "unknown_aef001_section",
