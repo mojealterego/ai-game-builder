@@ -32,8 +32,11 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _MEDIA_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
 _ASSET_URI_RE = re.compile(
-    r"^(?:asset|https|ipfs)://(?![^/?#]*@)[A-Za-z0-9._~:%\-\[\]]+(?::[0-9]+)?"
-    r"(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/\-]*)?$"
+    r"^(?:asset|https|ipfs)://(?![^/?#]*@)(?:[A-Za-z0-9._~\-]+|\[[0-9A-Fa-f:.]+\])"
+    r"(?::[0-9]{1,5})?(?:/(?:[A-Za-z0-9._~!$&'()*+,;=:@/\-]|%[0-9A-Fa-f]{2})*)?$"
+)
+_INVALID_URI_PERCENT_ESCAPE_RE = re.compile(
+    r"%(?![0-9A-Fa-f]{2})|%(?:0[0-9A-Fa-f]|1[0-9A-Fa-f]|7[Ff])"
 )
 _COMPONENT_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 _PARAMETER_TYPES = {"string", "integer", "number", "boolean", "object", "array", "json"}
@@ -960,6 +963,9 @@ def validate_document(document: Any) -> dict[str, Any]:
                     if (
                         len(uri) > 4096
                         or _ASSET_URI_RE.fullmatch(uri) is None
+                        or _INVALID_URI_PERCENT_ESCAPE_RE.search(uri) is not None
+                        or "%" in authority
+                        or authority.endswith(":")
                         or scheme not in {"asset", "https", "ipfs"}
                         or not authority
                         or not hostname
