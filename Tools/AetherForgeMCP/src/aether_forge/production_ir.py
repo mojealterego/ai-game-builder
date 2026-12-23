@@ -32,9 +32,8 @@ _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _MEDIA_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
 _ASSET_URI_RE = re.compile(
-    r"^(?:asset|https|ipfs)://(?![^/?#]*@)[A-Za-z0-9._~:%\\-\\[\\]]+(?::[0-9]+)?"
-    r"(?:/[A-Za-z0-9._~!_MEDIA_TYPE_RE = re.compile(r"^[a-z0-9][a-z0-9.+-]*/[a-z0-9][a-z0-9.+-]*$")
-'()*+,;=:@%/\\-]*)?$"
+    r"^(?:asset|https|ipfs)://(?![^/?#]*@)[A-Za-z0-9._~:%\-\[\]]+(?::[0-9]+)?"
+    r"(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/\-]*)?$"
 )
 _COMPONENT_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 _PARAMETER_TYPES = {"string", "integer", "number", "boolean", "object", "array", "json"}
