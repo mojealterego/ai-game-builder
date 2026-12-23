@@ -7,6 +7,80 @@
 
 > Ten plik jest planem realizacji i źródłem prawdy o stanie prac. **AEF-002 jest ukończony (2026-12-22). AEF-003 jest aktualnie realizowany.** Nie rozpoczynać kolejnych etapów przed pełną implementacją, uruchomieniem testów i zamknięciem bieżącego kroku.
 
+## 0. Nadrzędny wymóg: pełna federacja ekosystemu tworzenia gier i aplikacji
+
+**Wymóg produktowy obowiązujący całą roadmapę:** Game Builder / AETHER-FORGE ma integrować cały dostępny i możliwy do legalnego wykorzystania ekosystem tworzenia gier oraz aplikacji — nie tylko Unity, Unreal, Godot ani pozycje z jednej kolekcji. Zakres obejmuje równocześnie:
+
+1. **Wszystkie nasze repozytoria i projekty** dotyczące tworzenia gier, aplikacji, edytorów, silników, generatorów, agentów programistycznych, automatyzacji, assetów, pipeline'ów build/test/release i infrastruktury developerskiej. Należy wykonać pełną inwentaryzację dostępnych repozytoriów użytkownika na GitHub, GitLab i innych dostępnych forge'ach, wyszukać zależności między nimi, ustalić ich aktualny stan, właściciela, licencje, aktywność, testy i rzeczywiste możliwości, a następnie przypisać każdy projekt do architektury AETHER-FORGE. Żaden istniejący projekt użytkownika nie może zostać pominięty tylko dlatego, że nie figuruje w jednej z poniższych kolekcji.
+2. **Wszystkie silniki i środowiska tworzenia gier** — komercyjne, open source, zamknięte, historyczne, aktywne, archiwalne, specjalistyczne, edukacyjne i eksperymentalne; 2D, 2.5D, 3D, AAA, indie, casual, retro, web, mobile, desktop, konsole, XR/VR/AR, UGC, symulacje i narzędzia do gier sieciowych.
+3. **Całe otoczenie technologiczne silników:** frameworki i biblioteki, renderery, API grafiki, silniki fizyki, ECS, animacja, audio/DSP, networking/multiplayer, synchronizacja, AI/NPC, nawigacja, proceduralne generowanie świata, edytory poziomów, visual scripting, systemy dialogów/narracji, UI, import/export, asset pipeline, DCC, modelowanie, rigging, teksturowanie, VFX, shader toolchains, kompresja i streaming danych.
+4. **Narzędzia do budowania aplikacji:** natywne Android/iOS, desktop, web, cross-platform, aplikacje hybrydowe, UI/no-code/low-code, backend/BaaS, API, bazy danych, synchronizacja offline-first, pluginy, SDK, package managery, kompilatory, interpretery, debugery, IDE i systemy automatyzacji.
+5. **Narzędzia produkcyjne i operacyjne:** agentowe projektowanie i kodowanie, generowanie grafiki/modeli/audio/wideo, motion capture i lip-sync, lokalizacja, zarządzanie projektami, VCS, code review, CI/CD, build farm, kontenery i sandboxy, testy jednostkowe/integracyjne/E2E, testy urządzeniowe, boty QA, fuzzing, profilery, benchmarki, observability, bezpieczeństwo, SBOM, provenance, podpisywanie, publikacja, dystrybucja, aktualizacje i rollback.
+6. **Źródła i rejestry:** kolekcje i listy kuratorskie GitHub, publiczne i prywatne repozytoria, organizacje, GitHub/GitLab/Forgejo/Gitea i inne forge'y, package registries, marketplace'y, katalogi SDK, dokumentacja, archiwa oraz oficjalne katalogi producentów. Discovery ma być cykliczne i rozszerzalne, a nie ograniczone do zamkniętej listy nazw.
+
+### 0.1 Obowiązkowe źródła początkowe
+
+Poniższe źródła stanowią wymagane wejścia do discovery i normalizacji katalogu. Nie są listą zamkniętą ani dowodem, że wszystkie ich pozycje są silnikami:
+
+- GitHub — JavaScript Game Engines: https://github.com/collections/javascript-game-engines
+- redorav/public_source_engines: https://github.com/redorav/public_source_engines
+- pauliver/Awesome-Games: https://github.com/pauliver/Awesome-Games
+- GitHub Collections — katalog główny: https://github.com/collections/
+- GitHub — Game Engines: https://github.com/collections/game-engines
+- Wszystkie kolekcje i powiązane listy odkryte podczas przeglądu powyższych źródeł, w tym odnośniki do repozytoriów, organizacji, dokumentacji i alternatywnych list.
+
+Każde źródło należy odczytać z jego aktualnej gałęzi/rewizji, zapisać datę i commit/wersję, zachować oryginalny URL oraz przejść po odnośnikach do repozytoriów. Należy stronicować wyniki API, wykrywać duplikaty po kanonicznym owner/repository i uwzględniać aliasy, zmiany nazw, fork/fork-parent oraz repozytoria przeniesione. Nie wolno uznawać samego tytułu kolekcji ani opisu README za dowód możliwości technicznych.
+
+### 0.2 Obowiązkowa klasyfikacja i rejestr integracji
+
+Każdy znaleziony element otrzymuje typ, m.in.: GAME_ENGINE, APP_FRAMEWORK, GAME_FRAMEWORK, RENDERER, PHYSICS, ECS, AUDIO, ANIMATION, NETWORKING, EDITOR, VISUAL_SCRIPTING, DCC_TOOL, ASSET_TOOL, SDK, LIBRARY, BUILD_TOOL, TEST_TOOL, AI_TOOL, SERVICE, GAME_PROJECT, SAMPLE lub ARCHIVE. Klasyfikacja wielokrotna jest dozwolona. Framework, biblioteka, renderer, gra demonstracyjna i pełny silnik nie mogą być wrzucane do jednej kategorii.
+
+Rekord musi obejmować co najmniej:
+- kanoniczną nazwę, typ, opis, oficjalny URL i upstream repo;
+- forge, właściciela, gałąź domyślną, przypięty commit/tag/release, datę weryfikacji i historię zmian;
+- status utrzymania, archiwizacji, forków, EOL i kompatybilnych platform;
+- licencję i jej wersję, warunki redystrybucji, zależności oraz ryzyka patentowe/znaków towarowych, jeżeli są wskazane przez źródło;
+- języki, toolchain, SDK, system operacyjny, architekturę CPU/GPU, wymagania zasobów i zależności;
+- możliwości i ograniczenia, obsługiwane formaty, API, protokoły i punkty rozszerzeń;
+- wielkość źródła/artefaktów, submoduły, LFS, wymagania builda i instrukcję odtworzenia środowiska;
+- poziom integracji, testy, dowody uruchomienia, znane luki, właściciela adaptera i decyzję architektoniczną.
+
+Wyniki należy rejestrować w wersjonowanym, maszynowo czytelnym katalogu wraz z ludzkim indeksem i provenance źródeł. Każdy rekord musi mieć oddzielny status discovery, licencji, bezpieczeństwa, kompatybilności, materializacji źródeł i integracji. Brak danych oznacza UNKNOWN / NOT_ASSESSED, nigdy domyślne READY.
+
+### 0.3 Zasada integracji — reuse, adapter i wspólny model
+
+Celem jest jedna platforma produkcyjna, a nie sztuczne scalenie wszystkich technologii w jeden monolityczny silnik. Wszystkie znalezione pozycje muszą otrzymać decyzję i ścieżkę obsługi w AETHER-FORGE:
+- **Reuse / native integration:** wykorzystanie istniejącego, legalnego narzędzia lub biblioteki bez przepisywania jej funkcji.
+- **Adapter / plugin / connector:** integracja przez jawny, wersjonowany kontrakt i capability manifest.
+- **Source dependency:** przypięte źródło upstream jako submodule, subtree, vendor lub odtwarzalna zależność — wybrana po analizie licencji, historii, rozmiaru i sposobu aktualizacji.
+- **API / process integration:** izolowany proces, CLI, SDK, MCP, RPC lub API, jeżeli taki interfejs jest bezpieczniejszy i bardziej stabilny niż linkowanie kodu.
+- **Catalog-only / research / archive:** pozycja pozostaje wyszukiwalna i opisana, gdy brak legalnej, technicznej lub utrzymywalnej ścieżki pełnego podłączenia. Wymaga konkretnego powodu, alternatywy i daty ponownej oceny — nie wolno oznaczać jej jako zintegrowanej.
+
+Wszystkie adaptery mają mapować możliwości do wspólnego, wersjonowanego modelu AETHER-FORGE/Canonical Game Production IR oraz wspólnych kontraktów projektów, scen, encji, grafów, assetów, zadań, buildów, testów i artefaktów. Adapter ma jasno raportować nieobsługiwane funkcje; częściowa obsługa nie może być prezentowana jako pełna.
+
+### 0.4 Integracja naszych repozytoriów
+
+Dla wszystkich naszych projektów i repozytoriów związanych z game developmentem oraz app developmentem należy:
+1. sporządzić kompletny indeks repozytoriów i ich modułów;
+2. wykryć duplikaty, nakładające się funkcje, zależności, brakujące komponenty i gotowe do ponownego użycia implementacje;
+3. zidentyfikować wspólne kontrakty/API, wersje, formaty danych, licencje i konflikty architektoniczne;
+4. przypisać moduły do bounded contexts AETHER-FORGE oraz wskazać: REUSE, ADAPTER, MERGE_BY_CONTRACT, KEEP_SEPARATE, RESEARCH albo REJECT_WITH_REASON;
+5. zintegrować istniejące możliwości bez utraty historii i bez niekontrolowanego kopiowania kodu; zachować niezależność repozytoriów tam, gdzie jest wymagana przez licencję, cykl wydawniczy lub architekturę;
+6. dodać testy kontraktowe i integracyjne potwierdzające rzeczywistą współpracę, nie tylko obecność linku, submodułu, nazwy w UI ani wpisu katalogowego.
+
+### 0.5 Kryteria ukończenia nadrzędnego wymagania
+
+Wymaganie jest spełnione dopiero, gdy:
+- wszystkie pięć wskazanych źródeł początkowych zostało przetworzonych, a wszystkie znalezione odnośniki do narzędzi/repozytoriów zapisane lub odrzucone z udokumentowanym powodem;
+- wykonano przegląd wszystkich dostępnych naszych repozytoriów związanych z tworzeniem gier i aplikacji; każdy projekt/moduł ma kartę, mapowanie i decyzję integracyjną;
+- discovery zostało rozszerzone o dalsze wiarygodne katalogi, oficjalne źródła producentów i rejestry, a mechanizm dodawania nowych źródeł jest powtarzalny;
+- rejestr rozróżnia silniki, frameworki, biblioteki, narzędzia, SDK, usługi, przykładowe gry i archiwa oraz zawiera licencję, wersję, capabilities i dowody;
+- każda pozycja ma uzasadniony sposób obsługi, a pozycje oznaczone jako INTEGRATED przechodzą testy adaptera/kontraktu i scenariusze awarii;
+- źródła są przypięte do konkretnych rewizji, aktualizacje są kontrolowane i odtwarzalne, a licencje oraz warunki dystrybucji są sprawdzone przed włączeniem kodu do builda;
+- integracja nie narusza sekwencji etapów określonej przez AGENTS.md: ten nadrzędny wymóg rozszerza zakres całego produktu, ale nie upoważnia do pomijania aktywnego etapu ani do oznaczania niezweryfikowanych prac jako ukończonych.
+
+**Reguła trwała:** katalog i integracja mają być możliwie kompletne względem źródeł dostępnych i możliwych do zweryfikowania, stale rozszerzane i wolne od arbitralnego limitu liczby narzędzi. Nie istnieje skończona, raz na zawsze zamknięta lista wszystkich narzędzi świata; dlatego AETHER-FORGE musi mieć powtarzalny mechanizm discovery, deduplikacji, oceny i podłączania nowych technologii.
+
 ---
 
 ## 1. Decyzje architektoniczne wynikające z materiałów
