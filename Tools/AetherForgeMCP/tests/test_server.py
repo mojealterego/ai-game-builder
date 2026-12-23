@@ -247,6 +247,13 @@ class McpProtocolTests(unittest.TestCase):
         })
         self.assertEqual(array_params["result"], {})
 
+        notification = dispatch({
+            "jsonrpc": "2.0",
+            "method": "ping",
+            "params": "invalid",
+        })
+        self.assertIsNone(notification)
+
     def test_tool_schema_rejects_non_finite_numeric_arguments(self):
         for invalid_number in (float("nan"), float("inf"), float("-inf")):
             with self.subTest(invalid_number=repr(invalid_number)):
