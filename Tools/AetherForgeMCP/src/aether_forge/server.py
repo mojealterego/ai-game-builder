@@ -96,7 +96,7 @@ TOOLS: list[dict[str, Any]] = [
             "root": {"type": "string", "maxLength": 4096},
             "operations": {"type": "array", "minItems": 1, "maxItems": 1000, "items": {"type": "object", "required": ["action", "path"], "properties": {
                 "action": {"type": "string", "enum": ["create_asset", "replace_asset", "remove_asset"]},
-                "path": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+                "path": {"type": "string", "minLength": 1, "maxLength": 4096}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
             }, "additionalProperties": False}}
         }, "additionalProperties": False},
     },
@@ -108,9 +108,9 @@ TOOLS: list[dict[str, Any]] = [
             "type": "object",
             "required": ["nodes"],
             "properties": {
-                "start_node": {"type": "string"},
-                "nodes": {"type": "array", "minItems": 1, "maxItems": 50000, "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string"}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": True}},
-                "edges": {"type": "array", "maxItems": 50000, "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string"}, "target": {"type": "string"}}, "additionalProperties": True}},
+                "start_node": {"type": "string", "maxLength": 128},
+                "nodes": {"type": "array", "minItems": 1, "maxItems": 50000, "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 128}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": True}},
+                "edges": {"type": "array", "maxItems": 50000, "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string", "minLength": 1, "maxLength": 128}, "target": {"type": "string", "minLength": 1, "maxLength": 128}}, "additionalProperties": True}},
             },
             "additionalProperties": False,
         },
@@ -120,7 +120,7 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Validate open-world sector budget",
         "description": "Checks texture, geometry, NPC and deterministic-seed budgets for one world sector.",
         "inputSchema": {"type": "object", "required": ["sector_id", "texture_budget_mb", "texture_usage_mb", "geometry_budget_mb", "geometry_usage_mb", "active_npc_count", "max_active_npc_count", "deterministic_seed"], "properties": {
-            "sector_id": {"type": "string"}, "texture_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "texture_usage_mb": {"type": "number", "minimum": 0}, "geometry_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "geometry_usage_mb": {"type": "number", "minimum": 0}, "active_npc_count": {"type": "integer", "minimum": 0}, "max_active_npc_count": {"type": "integer", "minimum": 0}, "deterministic_seed": {"type": "integer"}
+            "sector_id": {"type": "string", "minLength": 1, "maxLength": 128}, "texture_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "texture_usage_mb": {"type": "number", "minimum": 0}, "geometry_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "geometry_usage_mb": {"type": "number", "minimum": 0}, "active_npc_count": {"type": "integer", "minimum": 0}, "max_active_npc_count": {"type": "integer", "minimum": 0}, "deterministic_seed": {"type": "integer"}
         }, "additionalProperties": False},
     },
     {
@@ -128,7 +128,7 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Validate Android performance profile",
         "description": "Checks frame-time, RAM, texture and thermal-headroom design budgets for an Android tier.",
         "inputSchema": {"type": "object", "required": ["profile_id", "target_fps", "cpu_frame_ms", "gpu_frame_ms", "ram_budget_mb", "texture_budget_mb", "thermal_headroom_percent"], "properties": {
-            "profile_id": {"type": "string"}, "target_fps": {"type": "integer", "enum": [30, 60, 90, 120]}, "cpu_frame_ms": {"type": "number", "minimum": 0}, "gpu_frame_ms": {"type": "number", "minimum": 0}, "ram_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "texture_budget_mb": {"type": "number", "minimum": 0}, "thermal_headroom_percent": {"type": "number", "minimum": 0, "maximum": 100}
+            "profile_id": {"type": "string", "minLength": 1, "maxLength": 128}, "target_fps": {"type": "integer", "enum": [30, 60, 90, 120]}, "cpu_frame_ms": {"type": "number", "minimum": 0}, "gpu_frame_ms": {"type": "number", "minimum": 0}, "ram_budget_mb": {"type": "number", "exclusiveMinimum": 0}, "texture_budget_mb": {"type": "number", "minimum": 0}, "thermal_headroom_percent": {"type": "number", "minimum": 0, "maximum": 100}
         }, "additionalProperties": False},
     },
     {
@@ -136,7 +136,7 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Validate game asset",
         "description": "Checks mesh/texture budgets, normal-map convention, license metadata and first-party hero-asset review gates.",
         "inputSchema": {"type": "object", "required": ["asset_id", "target_engine", "license", "triangle_count", "max_triangles", "texture_width", "texture_height", "scale_m", "lod_count", "normal_map_convention", "target_normal_map_convention"], "properties": {
-            "asset_id": {"type": "string"}, "target_engine": {"type": "string"}, "license": {"type": "string"}, "triangle_count": {"type": "integer", "minimum": 1}, "max_triangles": {"type": "integer", "minimum": 1}, "texture_width": {"type": "integer", "minimum": 1}, "texture_height": {"type": "integer", "minimum": 1}, "scale_m": {"type": "number", "exclusiveMinimum": 0}, "lod_count": {"type": "integer", "minimum": 1}, "normal_map_convention": {"type": "string", "enum": ["opengl", "directx"]}, "target_normal_map_convention": {"type": "string", "enum": ["opengl", "directx"]}, "normal_map_converted": {"type": "boolean"}, "hero_asset": {"type": "boolean"}, "human_reviewed": {"type": "boolean"}, "rig_validated": {"type": "boolean"}
+            "asset_id": {"type": "string", "minLength": 1, "maxLength": 128}, "target_engine": {"type": "string", "minLength": 1, "maxLength": 128}, "license": {"type": "string", "minLength": 1, "maxLength": 256}, "triangle_count": {"type": "integer", "minimum": 1}, "max_triangles": {"type": "integer", "minimum": 1}, "texture_width": {"type": "integer", "minimum": 1}, "texture_height": {"type": "integer", "minimum": 1}, "scale_m": {"type": "number", "exclusiveMinimum": 0}, "lod_count": {"type": "integer", "minimum": 1}, "normal_map_convention": {"type": "string", "enum": ["opengl", "directx"]}, "target_normal_map_convention": {"type": "string", "enum": ["opengl", "directx"]}, "normal_map_converted": {"type": "boolean"}, "hero_asset": {"type": "boolean"}, "human_reviewed": {"type": "boolean"}, "rig_validated": {"type": "boolean"}
         }, "additionalProperties": False},
     },
     {
@@ -144,7 +144,7 @@ TOOLS: list[dict[str, Any]] = [
         "title": "Build asset provenance record",
         "description": "Creates a canonical SHA-256-hashed provenance record in memory. It does not write files or certify legal ownership.",
         "inputSchema": {"type": "object", "required": ["asset_id", "source", "license", "author", "content_sha256"], "properties": {
-            "asset_id": {"type": "string"}, "source": {"type": "string"}, "license": {"type": "string"}, "author": {"type": "string"}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "tool": {"type": "string"}, "prompt": {"type": "string"}, "human_modifications": {"type": "array", "maxItems": 50000, "items": {"type": "string", "maxLength": 4096}}
+            "asset_id": {"type": "string", "minLength": 1, "maxLength": 128}, "source": {"type": "string", "minLength": 1, "maxLength": 1024}, "license": {"type": "string", "minLength": 1, "maxLength": 1024}, "author": {"type": "string", "minLength": 1, "maxLength": 1024}, "content_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}, "tool": {"type": "string", "maxLength": 256}, "prompt": {"type": "string", "maxLength": 32768}, "human_modifications": {"type": "array", "maxItems": 50000, "items": {"type": "string", "maxLength": 4096}}
         }, "additionalProperties": False},
     },
 ]
