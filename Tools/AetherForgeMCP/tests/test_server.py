@@ -242,8 +242,8 @@ class McpProtocolTests(unittest.TestCase):
                 self.requested_sizes.append(size)
                 return super().readline(size)
 
-        source = "x" * (MAX_MESSAGE_BYTES + 1) + "\\n"
-        source += json.dumps({"jsonrpc": "2.0", "id": 13, "method": "ping"}) + "\\n"
+        source = "x" * (MAX_MESSAGE_BYTES + 1) + "\n"
+        source += json.dumps({"jsonrpc": "2.0", "id": 13, "method": "ping"}) + "\n"
         input_stream = TrackingStringIO(source)
         output_stream = io.StringIO()
 
