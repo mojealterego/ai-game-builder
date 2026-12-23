@@ -371,6 +371,11 @@ class CanonicalSchemaTests(unittest.TestCase):
             "https://example.test/player.glb?token=secret",
             "https://example.test/player.glb#fragment",
             "asset://characters/café.glb",
+            "https://example.test:",
+            "https://[::1]:/player.glb",
+            "https://example.test/player%ZZ.glb",
+            "https://example.test/player%0d%0aHeader.glb",
+            "https://exa%00mple.test/player.glb",
         )
         for uri in accepted:
             self.assertIsNotNone(re.fullmatch(pattern, uri), uri)
