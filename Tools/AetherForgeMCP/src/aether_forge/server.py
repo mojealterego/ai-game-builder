@@ -302,13 +302,26 @@ def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
             return "".join(chunks), None
 
 
+def _is_valid_rpc_id(value: Any) -> bool:
+    """JSON-RPC 2.0 IDs are strings, finite numbers, or null; booleans are not numbers."""
+    if value is None or isinstance(value, str):
+        return True
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return True
+    return isinstance(value, float) and math.isfinite(value)
+
+
 def dispatch(message: Any) -> dict[str, Any] | None:
     """Handle one decoded JSON-RPC message. Notifications return None."""
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         return _rpc_error(message.get("id") if isinstance(message, dict) else None, -32600, "Invalid JSON-RPC request")
 
-    method = message.get("method")
     request_id = message.get("id")
+    if "id" in message and not _is_valid_rpc_id(request_id):
+        return _rpc_error(None, -32600, "Invalid JSON-RPC request identifier")
+    method = message.get("method")
     params = message.get("params", {})
     if not isinstance(method, str):
         return _rpc_error(request_id, -32600, "Missing method")
