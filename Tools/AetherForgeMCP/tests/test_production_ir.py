@@ -1139,6 +1139,13 @@ class MigrationAndInteropTests(unittest.TestCase):
         with self.assertRaises(IRValidationError):
             import_aef001_validation_payloads(base, {"world_sectors": {"not": "an array"}})
 
+    def test_aef001_import_rejects_non_string_section_keys_without_type_error(self):
+        base = valid_document()
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(base, {1: [], "unexpected": []})
+        with self.assertRaises(IRValidationError):
+            import_aef001_validation_payloads(base, {False: []})
+
     def test_aef001_import_provenance_ids_are_content_deterministic(self):
         full_document = valid_document()
         payloads = export_aef001_validation_payloads(full_document)
