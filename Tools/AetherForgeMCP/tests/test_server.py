@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from aether_forge.server import dispatch, serve
+from aether_forge.server import MAX_MESSAGE_BYTES, dispatch, serve
 
 
 def valid_ir_document():
@@ -227,6 +227,35 @@ class McpProtocolTests(unittest.TestCase):
         serve(input_stream, output_stream)
         response = json.loads(output_stream.getvalue())
         self.assertEqual(response["error"]["code"], -32700)
+
+    def test_json_rpc_notifications_without_id_never_receive_a_response(self):
+        self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "ping"}))
+        self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "tools/list"}))
+
+    def test_stdio_oversized_line_is_drained_with_bounded_reads(self):
+        class TrackingStringIO(io.StringIO):
+            def __init__(self, value):
+                super().__init__(value)
+                self.requested_sizes = []
+
+            def readline(self, size=-1):
+                self.requested_sizes.append(size)
+                return super().readline(size)
+
+        source = "x" * (MAX_MESSAGE_BYTES + 1) + "\\n"
+        source += json.dumps({"jsonrpc": "2.0", "id": 13, "method": "ping"}) + "\\n"
+        input_stream = TrackingStringIO(source)
+        output_stream = io.StringIO()
+
+        serve(input_stream, output_stream)
+
+        responses = [json.loads(line) for line in output_stream.getvalue().splitlines()]
+        self.assertEqual(len(responses), 2)
+        self.assertEqual(responses[0]["error"]["code"], -32700)
+        self.assertIn("maximum size", responses[0]["error"]["message"])
+        self.assertEqual(responses[1]["result"], {})
+        self.assertTrue(input_stream.requested_sizes)
+        self.assertEqual(set(input_stream.requested_sizes), {64 * 1024})
 
     def test_stdio_stream_parse_error_and_normal_request(self):
         input_stream = io.StringIO("not-json\n" + json.dumps({"jsonrpc": "2.0", "id": 7, "method": "ping"}) + "\n" + json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}) + "\n")
