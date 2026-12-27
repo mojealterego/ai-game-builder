@@ -329,8 +329,14 @@ def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
 
 
 def _is_valid_rpc_id(value: Any) -> bool:
-    """JSON-RPC 2.0 IDs are strings, finite numbers, or null; booleans are not numbers."""
-    if value is None or isinstance(value, str):
+    """JSON-RPC 2.0 IDs are valid Unicode strings, finite numbers, or null."""
+    if value is None:
+        return True
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8", errors="strict")
+        except UnicodeEncodeError:
+            return False
         return True
     if isinstance(value, bool):
         return False
@@ -341,11 +347,16 @@ def _is_valid_rpc_id(value: Any) -> bool:
 
 def dispatch(message: Any) -> dict[str, Any] | None:
     """Handle one decoded JSON-RPC message. Notifications return None."""
-    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
-        return _rpc_error(message.get("id") if isinstance(message, dict) else None, -32600, "Invalid JSON-RPC request")
+    if not isinstance(message, dict):
+        return _rpc_error(None, -32600, "Invalid JSON-RPC request")
 
+    has_id = "id" in message
     request_id = message.get("id")
-    if "id" in message and not _is_valid_rpc_id(request_id):
+    valid_id = not has_id or _is_valid_rpc_id(request_id)
+    response_id = request_id if has_id and valid_id else None
+    if message.get("jsonrpc") != "2.0":
+        return _rpc_error(response_id, -32600, "Invalid JSON-RPC request")
+    if not valid_id:
         return _rpc_error(None, -32600, "Invalid JSON-RPC request identifier")
     method = message.get("method")
     params = message.get("params", {})
