@@ -54,6 +54,9 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
     warnings: list[str] = []
     if not isinstance(payload, dict):
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "warnings": [], "stats": {}}
+    unknown_root = set(payload) - {"start_node", "nodes", "edges"}
+    if unknown_root:
+        errors.extend(f"Nieznane pole grafu: {key!r}." for key in sorted(unknown_root, key=repr))
 
     raw_nodes = payload.get("nodes")
     raw_edges = payload.get("edges", [])
@@ -81,6 +84,9 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
         if not isinstance(node, dict):
             errors.append(f"nodes[{index}] musi być obiektem.")
             continue
+        unknown_node = set(node) - {"id", "kind"}
+        if unknown_node:
+            errors.append(f"nodes[{index}] zawiera nieznane pola: {', '.join(sorted(unknown_node, key=repr))}.")
         node_id = node.get("id")
         kind = node.get("kind", "scene")
         if not isinstance(node_id, str) or len(node_id) > 128 or _ASSET_ID_RE.fullmatch(node_id) is None:
@@ -99,6 +105,9 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
         if not isinstance(edge, dict):
             errors.append(f"edges[{index}] musi być obiektem.")
             continue
+        unknown_edge = set(edge) - {"source", "target"}
+        if unknown_edge:
+            errors.append(f"edges[{index}] zawiera nieznane pola: {', '.join(sorted(unknown_edge, key=repr))}.")
         source = edge.get("source")
         target = edge.get("target")
         if not isinstance(source, str) or len(source) > 128 or _ASSET_ID_RE.fullmatch(source) is None or source not in nodes:
@@ -110,6 +119,8 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
         adjacency[source].add(target)
 
     explicit_start = payload.get("start_node")
+    if "start_node" in payload and not isinstance(explicit_start, str):
+        errors.append("start_node musi być tekstowym identyfikatorem.")
     start_nodes = [node_id for node_id, kind in nodes.items() if kind == "start"]
     if explicit_start is not None:
         if (
@@ -255,6 +266,10 @@ def preflight_asset(payload: Any) -> dict[str, Any]:
     warnings: list[str] = []
     if not isinstance(payload, dict):
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "warnings": []}
+
+    for key in ("normal_map_converted", "hero_asset", "human_reviewed", "rig_validated"):
+        if key in payload and not isinstance(payload[key], bool):
+            errors.append(f"{key} musi być wartością boolean.")
 
     asset_id = payload.get("asset_id")
     if not isinstance(asset_id, str) or _ASSET_ID_RE.fullmatch(asset_id) is None:
