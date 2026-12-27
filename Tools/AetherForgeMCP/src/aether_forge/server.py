@@ -33,6 +33,7 @@ from .domain import (
 PROTOCOL_VERSION = "2025-11-25"
 MAX_MESSAGE_BYTES = MAX_DOCUMENT_BYTES + 1_048_576
 _STDIO_CHUNK_CHARS = 64 * 1024
+_STDIO_MAX_DISCARD_BYTES = 1 * 1024 * 1024
 
 _UNITY_FILESYSTEM_ADAPTER = FilesystemUnityProjectAdapter()
 UNITY_PROJECT_PORT = UnityProjectPort(
@@ -289,10 +290,18 @@ def _text_result(value: Any, *, is_error: bool = False) -> dict[str, Any]:
     return result
 
 
-def _discard_line_remainder(input_stream: TextIO, chunk: str) -> None:
-    """Drain an oversized or invalid line without buffering its remainder."""
+def _discard_line_remainder(input_stream: TextIO, chunk: str) -> bool:
+    """Drain a rejected line with a strict bound; return False if resynchronization fails."""
+    discarded_bytes = 0
     while chunk and not chunk.endswith("\n"):
+        try:
+            discarded_bytes += len(chunk.encode("utf-8", errors="strict"))
+        except UnicodeEncodeError:
+            discarded_bytes += len(chunk) * 4
+        if discarded_bytes > _STDIO_MAX_DISCARD_BYTES:
+            return False
         chunk = input_stream.readline(_STDIO_CHUNK_CHARS)
+    return True
 
 
 def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
@@ -308,11 +317,11 @@ def _read_bounded_line(input_stream: TextIO) -> tuple[str | None, str | None]:
         try:
             chunk_bytes = len(chunk.encode("utf-8", errors="strict"))
         except UnicodeEncodeError:
-            _discard_line_remainder(input_stream, chunk)
-            return None, "invalid_utf8"
+            drained = _discard_line_remainder(input_stream, chunk)
+            return None, "invalid_utf8" if drained else "unrecoverable"
         if total_bytes + chunk_bytes > MAX_MESSAGE_BYTES:
-            _discard_line_remainder(input_stream, chunk)
-            return None, "too_large"
+            drained = _discard_line_remainder(input_stream, chunk)
+            return None, "too_large" if drained else "unrecoverable"
         chunks.append(chunk)
         total_bytes += chunk_bytes
         if chunk.endswith("\n"):
@@ -394,7 +403,10 @@ def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | No
         raw_line, read_error = _read_bounded_line(input_stream)
         if raw_line is None and read_error is None:
             return
-        if read_error == "invalid_utf8":
+        fatal_read = read_error == "unrecoverable"
+        if fatal_read:
+            response = _rpc_error(None, -32700, "Cannot safely resynchronize after rejected input; closing stream")
+        elif read_error == "invalid_utf8":
             response = _rpc_error(None, -32700, "Input is not valid UTF-8 text")
         elif read_error == "too_large":
             response = _rpc_error(None, -32700, "Message exceeds maximum size")
@@ -414,6 +426,8 @@ def serve(input_stream: TextIO, output_stream: TextIO, error_stream: TextIO | No
         if response is not None:
             output_stream.write(json.dumps(response, ensure_ascii=True, separators=(",", ":")) + "\n")
             output_stream.flush()
+        if fatal_read:
+            return
 
 def main() -> None:
     """Console entry point. Protocol output is stdout; diagnostics are stderr only."""
