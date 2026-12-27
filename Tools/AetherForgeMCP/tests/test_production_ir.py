@@ -363,6 +363,8 @@ class CanonicalSchemaTests(unittest.TestCase):
             "asset://characters/player.glb",
             "https://example.test/player.glb",
             "ipfs://bafybeix/model.glb",
+            "https://example.test:80/player.glb",
+            "https://example.test:65535/player.glb",
         )
         rejected = (
             "unity://asset/Assets/Player.prefab",
@@ -371,6 +373,8 @@ class CanonicalSchemaTests(unittest.TestCase):
             "https://example.test/player.glb?token=secret",
             "https://example.test/player.glb#fragment",
             "asset://characters/café.glb",
+            "https://example.test:65536/player.glb",
+            "https://example.test:99999/player.glb",
             "https://example.test:",
             "https://[::1]:/player.glb",
             "https://example.test/player%ZZ.glb",
