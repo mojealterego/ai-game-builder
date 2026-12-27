@@ -215,6 +215,13 @@ class AssetPreflightTests(unittest.TestCase):
         self.assertTrue(result["valid"])
         self.assertEqual(len(result["warnings"]), 2)
 
+    def test_large_integer_triangle_budget_does_not_overflow(self):
+        payload = self.valid_payload()
+        payload.update(triangle_count=1, max_triangles=10 ** 1000)
+        result = preflight_asset(payload)
+        self.assertTrue(result["valid"], result["errors"])
+        self.assertEqual(result["warnings"], [])
+
 
 class ProvenanceTests(unittest.TestCase):
     def test_builds_deterministic_hash(self):
