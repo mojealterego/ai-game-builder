@@ -3,8 +3,9 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from aether_forge.server import MAX_MESSAGE_BYTES, dispatch, serve
+from aether_forge.server import MAX_MESSAGE_BYTES, dispatch, serve, _TOOL_FUNCTIONS
 
 
 def valid_ir_document():
@@ -413,6 +414,34 @@ class McpProtocolTests(unittest.TestCase):
     def test_json_rpc_notifications_without_id_never_receive_a_response(self):
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "ping"}))
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "tools/list"}))
+
+    def test_tool_result_non_finite_values_return_controlled_json_error(self):
+        with patch.dict(_TOOL_FUNCTIONS, {"android_validate_profile": lambda arguments: {"valid": True, "metric": float("nan")}}):
+            response = dispatch({
+                "jsonrpc": "2.0",
+                "id": 73,
+                "method": "tools/call",
+                "params": {
+                    "name": "android_validate_profile",
+                    "arguments": {
+                        "profile_id": "mid",
+                        "target_fps": 60,
+                        "cpu_frame_ms": 8,
+                        "gpu_frame_ms": 8,
+                        "ram_budget_mb": 2048,
+                        "texture_budget_mb": 512,
+                        "thermal_headroom_percent": 20,
+                    },
+                },
+            })
+        payload = json.loads(response["result"]["content"][0]["text"])
+        self.assertTrue(response["result"]["isError"])
+        self.assertIn("not valid finite JSON", payload["error"])
+
+    def test_json_rpc_rejects_non_unicode_method_name(self):
+        response = dispatch({"jsonrpc": "2.0", "id": 74, "method": "\\ud800"})
+        self.assertEqual(response["error"]["code"], -32600)
+        self.assertEqual(response["id"], 74)
 
     def test_notification_method_with_request_id_returns_method_error(self):
         response = dispatch({
