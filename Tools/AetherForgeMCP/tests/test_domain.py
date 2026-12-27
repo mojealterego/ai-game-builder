@@ -132,6 +132,17 @@ class WorldSectorTests(unittest.TestCase):
         self.assertIsNone(result["metrics"]["texture_utilization_percent"])
         json.dumps(result, allow_nan=False)
 
+    def test_rejects_unknown_graph_fields_directly_in_domain(self):
+        cases = [
+            {"nodes": [{"id": "s", "kind": "start", "script": "ignored"}], "edges": []},
+            {"nodes": [{"id": "s", "kind": "start"}], "edges": [{"source": "s", "target": "s", "command": "ignored"}]},
+            {"nodes": [{"id": "s", "kind": "start"}], "edges": [], "engine": "unity"},
+            {"nodes": [{"id": "s", "kind": "start"}], "edges": [], "start_node": None},
+        ]
+        for graph in cases:
+            with self.subTest(graph=graph):
+                self.assertFalse(validate_narrative_graph(graph)["valid"])
+
     def test_rejects_noncanonical_or_oversized_sector_id(self):
         for sector_id in ("../escape", "s" * 129, "sector id"):
             with self.subTest(sector_id=sector_id):
@@ -209,6 +220,17 @@ class AssetPreflightTests(unittest.TestCase):
         payload["texture_width"] = 2048
         payload["normal_map_convention"] = []
         self.assertFalse(preflight_asset(payload)["valid"])
+
+    def test_rejects_non_boolean_asset_review_flags(self):
+        for field in ("normal_map_converted", "hero_asset", "human_reviewed", "rig_validated"):
+            with self.subTest(field=field):
+                payload = self.valid_payload()
+                payload[field] = "true"
+                self.assertFalse(preflight_asset(payload)["valid"])
+
+        payload = self.valid_payload()
+        payload.update(hero_asset=True, human_reviewed=True, rig_validated=True)
+        self.assertTrue(preflight_asset(payload)["valid"])
 
     def test_enforces_asset_id_and_metadata_length_limits(self):
         payload = self.valid_payload()
