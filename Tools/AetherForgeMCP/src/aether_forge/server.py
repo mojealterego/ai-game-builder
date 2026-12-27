@@ -283,7 +283,7 @@ def _validate_schema(value: Any, schema: dict[str, Any], path: str = "arguments"
 
 
 def _text_result(value: Any, *, is_error: bool = False) -> dict[str, Any]:
-    text = json.dumps(value, ensure_ascii=False, sort_keys=True)
+    text = json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True)
     result: dict[str, Any] = {"content": [{"type": "text", "text": text}]}
     if is_error:
         result["isError"] = True
@@ -362,6 +362,10 @@ def dispatch(message: Any) -> dict[str, Any] | None:
     params = message.get("params", {})
     if not isinstance(method, str):
         return _rpc_error(request_id, -32600, "Missing method")
+    try:
+        method.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        return _rpc_error(request_id, -32600, "Method must contain valid Unicode text")
 
     is_notification = "id" not in message
 
@@ -403,8 +407,13 @@ def dispatch(message: Any) -> dict[str, Any] | None:
         try:
             value = _TOOL_FUNCTIONS[name](arguments)
         except (TypeError, ValueError, KeyError, OverflowError) as exc:
-            return reply(_rpc_result(request_id, _text_result({"error": "Invalid tool arguments", "detail": str(exc)}, is_error=True)))
-        return reply(_rpc_result(request_id, _text_result(value, is_error=value.get("valid") is False)))
+            result = _text_result({"error": "Invalid tool arguments", "detail": str(exc)}, is_error=True)
+            return reply(_rpc_result(request_id, result))
+        try:
+            result = _text_result(value, is_error=value.get("valid") is False)
+        except (TypeError, ValueError, OverflowError, UnicodeError, RecursionError):
+            result = _text_result({"error": "Tool returned a value that is not valid finite JSON"}, is_error=True)
+        return reply(_rpc_result(request_id, result))
     return reply(_rpc_error(request_id, -32601, f"Method not found: {method}"))
 
 
