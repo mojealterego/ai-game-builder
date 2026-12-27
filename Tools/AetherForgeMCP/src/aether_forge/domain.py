@@ -83,10 +83,9 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
             continue
         node_id = node.get("id")
         kind = node.get("kind", "scene")
-        if not isinstance(node_id, str) or not node_id.strip() or len(node_id) > 128 or _ASSET_ID_RE.fullmatch(node_id.strip()) is None:
+        if not isinstance(node_id, str) or len(node_id) > 128 or _ASSET_ID_RE.fullmatch(node_id) is None:
             errors.append(f"nodes[{index}].id musi być kanonicznym identyfikatorem do 128 znaków.")
             continue
-        node_id = node_id.strip()
         if node_id in nodes:
             errors.append(f"Zduplikowany identyfikator węzła: {node_id}.")
             continue
