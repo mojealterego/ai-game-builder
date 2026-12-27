@@ -300,7 +300,7 @@ def preflight_asset(payload: Any) -> dict[str, Any]:
         if payload.get("rig_validated") is not True:
             errors.append("Asset pierwszoplanowy wymaga rig_validated=true.")
 
-    if not errors and triangles is not None and maximum is not None and triangles > maximum * 0.9:
+    if not errors and triangles is not None and maximum is not None and triangles * 10 > maximum * 9:
         warnings.append("Asset wykorzystuje ponad 90% limitu trójkątów.")
 
     return {"valid": not errors, "errors": errors, "warnings": warnings}
