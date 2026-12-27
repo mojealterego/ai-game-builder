@@ -1049,8 +1049,9 @@ def validate_document(document: Any) -> dict[str, Any]:
                 ):
                     _issue(errors, f"{path}.human_modifications", f"human_modifications must be an array of at most {MAX_COLLECTION_ITEMS} strings, each at most 4096 characters.", "type_error")
                 try:
+                    canonical_provenance = _normalise_json(record)
                     provenance_size = len(json.dumps(
-                        record, ensure_ascii=False, allow_nan=False,
+                        canonical_provenance, ensure_ascii=False, allow_nan=False,
                         sort_keys=True, separators=(",", ":"),
                     ).encode("utf-8", errors="strict"))
                 except (TypeError, ValueError, UnicodeError, RecursionError):
