@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 from collections import deque
 from typing import Any
 
@@ -326,7 +327,7 @@ def build_provenance_entry(payload: Any) -> dict[str, Any]:
         if not isinstance(value, str) or not value.strip() or len(value) > maximum:
             errors.append(f"{key} musi być niepustym tekstem o maksymalnej długości {maximum}.")
         else:
-            normalized_text[key] = value.strip()
+            normalized_text[key] = unicodedata.normalize("NFC", value.strip())
 
     content_sha256 = payload.get("content_sha256")
     if not isinstance(content_sha256, str) or not _SHA256_RE.fullmatch(content_sha256):
@@ -355,9 +356,9 @@ def build_provenance_entry(payload: Any) -> dict[str, Any]:
         "asset_id": asset_id,
         **normalized_text,
         "content_sha256": content_sha256,
-        "tool": tool.strip(),
-        "prompt": prompt,
-        "human_modifications": list(human_modifications),
+        "tool": unicodedata.normalize("NFC", tool.strip()),
+        "prompt": unicodedata.normalize("NFC", prompt),
+        "human_modifications": [unicodedata.normalize("NFC", item) for item in human_modifications],
     }
     canonical = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     try:
