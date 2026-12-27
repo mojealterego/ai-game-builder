@@ -39,6 +39,15 @@ def _positive_number(data: dict[str, Any], key: str, errors: list[str], *, allow
     return float(value)
 
 
+def _utilization_percent(usage: float | None, budget: float | None) -> float | None:
+    if usage is None or budget is None or budget <= 0:
+        return None
+    percentage = (usage / budget) * 100.0
+    if not math.isfinite(percentage):
+        return None
+    return round(percentage, 2)
+
+
 def validate_narrative_graph(payload: Any) -> dict[str, Any]:
     """Validate graph integrity and structural reachability (not SMT condition solving)."""
     errors: list[str] = []
@@ -196,10 +205,12 @@ def validate_world_sector(payload: Any) -> dict[str, Any]:
         "valid": not errors,
         "errors": errors,
         "metrics": {
-            "texture_utilization_percent": round(values["texture_usage_mb"] / values["texture_budget_mb"] * 100, 2)
-            if values["texture_usage_mb"] is not None and values["texture_budget_mb"] not in (None, 0) else None,
-            "geometry_utilization_percent": round(values["geometry_usage_mb"] / values["geometry_budget_mb"] * 100, 2)
-            if values["geometry_usage_mb"] is not None and values["geometry_budget_mb"] not in (None, 0) else None,
+            "texture_utilization_percent": _utilization_percent(
+                values["texture_usage_mb"], values["texture_budget_mb"]
+            ),
+            "geometry_utilization_percent": _utilization_percent(
+                values["geometry_usage_mb"], values["geometry_budget_mb"]
+            ),
             "active_npc_count": npc_count if isinstance(npc_count, int) and not isinstance(npc_count, bool) else None,
         },
     }
