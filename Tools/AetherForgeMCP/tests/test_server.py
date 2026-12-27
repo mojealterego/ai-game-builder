@@ -398,6 +398,18 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(valid_number_id["id"], 1.5)
         self.assertEqual(valid_number_id["result"], {})
 
+        invalid_unicode_id = dispatch({"jsonrpc": "2.0", "id": "\\ud800", "method": "ping"})
+        self.assertEqual(invalid_unicode_id["error"]["code"], -32600)
+        self.assertIsNone(invalid_unicode_id["id"])
+
+        invalid_unicode_with_bad_version = dispatch({"jsonrpc": "1.0", "id": "\\ud800", "method": "ping"})
+        self.assertEqual(invalid_unicode_with_bad_version["error"]["code"], -32600)
+        self.assertIsNone(invalid_unicode_with_bad_version["id"])
+
+        valid_id_with_bad_version = dispatch({"jsonrpc": "1.0", "id": "request-1", "method": "ping"})
+        self.assertEqual(valid_id_with_bad_version["error"]["code"], -32600)
+        self.assertEqual(valid_id_with_bad_version["id"], "request-1")
+
     def test_json_rpc_notifications_without_id_never_receive_a_response(self):
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "ping"}))
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "tools/list"}))
