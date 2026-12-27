@@ -91,6 +91,12 @@ class NarrativeGraphTests(unittest.TestCase):
         })
         self.assertFalse(noncanonical_identifier["valid"])
 
+        padded_identifier = validate_narrative_graph({
+            "nodes": [{"id": " start ", "kind": "start"}],
+            "edges": [],
+        })
+        self.assertFalse(padded_identifier["valid"])
+
 
 class WorldSectorTests(unittest.TestCase):
     def valid_payload(self):
