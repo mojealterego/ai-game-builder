@@ -62,6 +62,34 @@ class NarrativeGraphTests(unittest.TestCase):
         result = validate_narrative_graph({"nodes": [{"id": "s", "kind": []}], "edges": []})
         self.assertFalse(result["valid"])
 
+    def test_enforces_graph_collection_and_identifier_limits(self):
+        too_many_nodes = validate_narrative_graph({
+            "nodes": [{"id": "n", "kind": "start"}] * 50001,
+            "edges": [],
+        })
+        self.assertFalse(too_many_nodes["valid"])
+        self.assertIn("limit", too_many_nodes["errors"][0])
+
+        too_many_edges = validate_narrative_graph({
+            "nodes": [{"id": "start", "kind": "start"}, {"id": "end", "kind": "ending"}],
+            "edges": [{"source": "start", "target": "end"}] * 50001,
+        })
+        self.assertFalse(too_many_edges["valid"])
+        self.assertIn("limit", too_many_edges["errors"][0])
+
+        long_identifier = validate_narrative_graph({
+            "nodes": [{"id": "n" * 129, "kind": "start"}],
+            "edges": [],
+        })
+        self.assertFalse(long_identifier["valid"])
+        self.assertIn("kanonicznym", long_identifier["errors"][0])
+
+        noncanonical_identifier = validate_narrative_graph({
+            "nodes": [{"id": "../escape", "kind": "start"}],
+            "edges": [],
+        })
+        self.assertFalse(noncanonical_identifier["valid"])
+
 
 class WorldSectorTests(unittest.TestCase):
     def valid_payload(self):
@@ -209,6 +237,29 @@ class ProvenanceTests(unittest.TestCase):
         payload = dict(valid)
         payload["asset_id"] = "../escape"
         self.assertFalse(build_provenance_entry(payload)["valid"])
+
+    def test_rejects_unknown_keys_invalid_unicode_and_large_canonical_records(self):
+        valid = {
+            "asset_id": "asset-01",
+            "source": "generated",
+            "license": "CC0",
+            "author": "artist",
+            "content_sha256": "a" * 64,
+        }
+
+        payload = dict(valid)
+        payload["unexpected"] = "value"
+        self.assertFalse(build_provenance_entry(payload)["valid"])
+
+        payload = dict(valid)
+        payload["prompt"] = "\ud800"
+        self.assertFalse(build_provenance_entry(payload)["valid"])
+
+        payload = dict(valid)
+        payload["human_modifications"] = ["x" * 25] * 50000
+        result = build_provenance_entry(payload)
+        self.assertFalse(result["valid"])
+        self.assertTrue(any("bajtów" in error for error in result["errors"]))
 
 
 if __name__ == "__main__":
