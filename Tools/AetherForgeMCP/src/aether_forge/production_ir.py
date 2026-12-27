@@ -27,6 +27,7 @@ MAX_DOCUMENT_BYTES = 8 * 1024 * 1024
 MAX_JSON_DEPTH = 64
 MAX_JSON_NODES = 200_000
 MAX_COLLECTION_ITEMS = 50_000
+MAX_PROVENANCE_ENTRY_BYTES = 1 * 1024 * 1024
 
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -1036,16 +1037,26 @@ def validate_document(document: Any) -> dict[str, Any]:
                     _check_text(record.get(field), f"{path}.{field}", errors, max_length=1024)
                 if not isinstance(record.get("content_sha256"), str) or _SHA256_RE.fullmatch(record.get("content_sha256", "")) is None:
                     _issue(errors, f"{path}.content_sha256", "content_sha256 must be a lowercase SHA-256 hex digest.", "invalid_hash")
-                if "tool" in record and not isinstance(record["tool"], str):
-                    _issue(errors, f"{path}.tool", "tool must be text.", "type_error")
-                if "prompt" in record and not isinstance(record["prompt"], str):
-                    _issue(errors, f"{path}.prompt", "prompt must be text.", "type_error")
+                if "tool" in record:
+                    _check_text(record["tool"], f"{path}.tool", errors, max_length=256)
+                if "prompt" in record:
+                    if not isinstance(record["prompt"], str) or len(record["prompt"]) > 32768:
+                        _issue(errors, f"{path}.prompt", "prompt must be text of at most 32768 characters.", "invalid_text")
                 if "human_modifications" in record and (
                     not isinstance(record["human_modifications"], list)
                     or len(record["human_modifications"]) > MAX_COLLECTION_ITEMS
-                    or any(not isinstance(value, str) for value in record["human_modifications"])
+                    or any(not isinstance(value, str) or len(value) > 4096 for value in record["human_modifications"])
                 ):
-                    _issue(errors, f"{path}.human_modifications", f"human_modifications must be an array of at most {MAX_COLLECTION_ITEMS} strings.", "type_error")
+                    _issue(errors, f"{path}.human_modifications", f"human_modifications must be an array of at most {MAX_COLLECTION_ITEMS} strings, each at most 4096 characters.", "type_error")
+                try:
+                    provenance_size = len(json.dumps(
+                        record, ensure_ascii=False, allow_nan=False,
+                        sort_keys=True, separators=(",", ":"),
+                    ).encode("utf-8", errors="strict"))
+                except (TypeError, ValueError, UnicodeError, RecursionError):
+                    provenance_size = MAX_PROVENANCE_ENTRY_BYTES + 1
+                if provenance_size > MAX_PROVENANCE_ENTRY_BYTES:
+                    _issue(errors, path, f"Provenance record exceeds {MAX_PROVENANCE_ENTRY_BYTES} canonical UTF-8 bytes.", "provenance_too_large")
 
     for world_id, world in worlds.items():
         for scene_id in _check_id_list(world.get("scene_ids"), f"$.worlds[{world_id}].scene_ids", errors):
