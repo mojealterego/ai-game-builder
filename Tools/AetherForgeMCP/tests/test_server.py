@@ -298,6 +298,43 @@ class McpProtocolTests(unittest.TestCase):
         self.assertTrue(long_graph_node_id["result"]["isError"])
         self.assertIn("maxLength", long_graph_node_id["result"]["content"][0]["text"])
 
+    def test_narrative_graph_tool_rejects_unknown_node_and_edge_fields(self):
+        node_response = dispatch({
+            "jsonrpc": "2.0",
+            "id": 70,
+            "method": "tools/call",
+            "params": {
+                "name": "narrative_validate_graph",
+                "arguments": {
+                    "nodes": [
+                        {"id": "start", "kind": "start", "script": "not-executed"},
+                        {"id": "end", "kind": "ending"},
+                    ],
+                    "edges": [{"source": "start", "target": "end"}],
+                },
+            },
+        })
+        self.assertTrue(node_response["result"]["isError"])
+        self.assertIn("arguments.nodes[0].script", node_response["result"]["content"][0]["text"])
+
+        edge_response = dispatch({
+            "jsonrpc": "2.0",
+            "id": 71,
+            "method": "tools/call",
+            "params": {
+                "name": "narrative_validate_graph",
+                "arguments": {
+                    "nodes": [
+                        {"id": "start", "kind": "start"},
+                        {"id": "end", "kind": "ending"},
+                    ],
+                    "edges": [{"source": "start", "target": "end", "command": "ignored"}],
+                },
+            },
+        })
+        self.assertTrue(edge_response["result"]["isError"])
+        self.assertIn("arguments.edges[0].command", edge_response["result"]["content"][0]["text"])
+
     def test_json_rpc_rejects_non_object_or_array_params(self):
         for invalid_params in ("invalid", 1, 1.5, True, None):
             with self.subTest(invalid_params=repr(invalid_params)):
