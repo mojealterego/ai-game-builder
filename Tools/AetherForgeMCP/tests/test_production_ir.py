@@ -401,6 +401,13 @@ class CanonicalSchemaTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]))
 
+    def test_provenance_size_limit_uses_canonical_nfc_bytes(self):
+        document = valid_document()
+        decomposed = "e\\u0301" * 8
+        document["provenance"][0]["human_modifications"] = [decomposed] * 50000
+        result = validate_document(document)
+        self.assertTrue(result["valid"], result["errors"])
+
     def test_provenance_records_enforce_metadata_limits(self):
         for mutation in (
             lambda record: record.update(tool="t" * 257),
