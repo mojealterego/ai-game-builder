@@ -31,6 +31,7 @@ from aether_forge.production_ir import (
     serialize_document,
     validate_aef001_compatibility,
     validate_document,
+    _ASSET_URI_RE,
 )
 
 
@@ -359,6 +360,7 @@ class CanonicalSchemaTests(unittest.TestCase):
         schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
         pattern = schema["$defs"]["AssetRef"]["properties"]["uri"]["pattern"]
+        self.assertEqual(pattern, _ASSET_URI_RE.pattern)
         accepted = (
             "asset://characters/player.glb",
             "https://example.test/player.glb",
