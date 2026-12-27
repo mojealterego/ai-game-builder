@@ -169,8 +169,8 @@ def validate_world_sector(payload: Any) -> dict[str, Any]:
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "metrics": {}}
 
     sector_id = payload.get("sector_id")
-    if not isinstance(sector_id, str) or not sector_id.strip():
-        errors.append("sector_id musi być niepustym tekstem.")
+    if not isinstance(sector_id, str) or _ASSET_ID_RE.fullmatch(sector_id) is None:
+        errors.append("sector_id musi być kanonicznym identyfikatorem IR do 128 znaków.")
 
     numeric_keys = ("texture_budget_mb", "texture_usage_mb", "geometry_budget_mb", "geometry_usage_mb")
     values = {key: _positive_number(payload, key, errors, allow_zero=key.endswith("usage_mb")) for key in numeric_keys}
@@ -210,8 +210,8 @@ def validate_android_profile(payload: Any) -> dict[str, Any]:
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "frame_budget_ms": None}
 
     profile_id = payload.get("profile_id")
-    if not isinstance(profile_id, str) or not profile_id.strip():
-        errors.append("profile_id musi być niepustym tekstem.")
+    if not isinstance(profile_id, str) or _ASSET_ID_RE.fullmatch(profile_id) is None:
+        errors.append("profile_id musi być kanonicznym identyfikatorem IR do 128 znaków.")
 
     target_fps = payload.get("target_fps")
     if not isinstance(target_fps, int) or isinstance(target_fps, bool) or target_fps not in (30, 60, 90, 120):
@@ -245,10 +245,22 @@ def preflight_asset(payload: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."], "warnings": []}
 
-    for key in ("asset_id", "target_engine", "license", "normal_map_convention", "target_normal_map_convention"):
+    asset_id = payload.get("asset_id")
+    if not isinstance(asset_id, str) or _ASSET_ID_RE.fullmatch(asset_id) is None:
+        errors.append("asset_id musi być kanonicznym identyfikatorem IR do 128 znaków.")
+
+    target_engine = payload.get("target_engine")
+    if not isinstance(target_engine, str) or not target_engine.strip() or len(target_engine) > 128:
+        errors.append("target_engine musi być niepustym tekstem do 128 znaków.")
+
+    license_value = payload.get("license")
+    if not isinstance(license_value, str) or not license_value.strip() or len(license_value) > 256:
+        errors.append("license musi być niepustym tekstem do 256 znaków.")
+
+    for key in ("normal_map_convention", "target_normal_map_convention"):
         value = payload.get(key)
-        if not isinstance(value, str) or not value.strip():
-            errors.append(f"{key} musi być niepustym tekstem.")
+        if not isinstance(value, str) or len(value) > 32:
+            errors.append(f"{key} musi być tekstem do 32 znaków.")
 
     triangles = payload.get("triangle_count")
     maximum = payload.get("max_triangles")
