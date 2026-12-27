@@ -228,6 +228,33 @@ class ProvenanceTests(unittest.TestCase):
         self.assertTrue(first["valid"])
         self.assertEqual(first["entry_sha256"], second["entry_sha256"])
 
+    def test_hash_normalizes_text_to_unicode_nfc(self):
+        decomposed = {
+            "asset_id": "tree-01",
+            "source": "generate\u0301d",
+            "license": "CC0",
+            "author": "Cafe\u0301",
+            "content_sha256": "a" * 64,
+            "tool": "outils",
+            "prompt": "Cafe\u0301 character",
+            "human_modifications": ["naïve Cafe\u0301"],
+        }
+        composed = {
+            "asset_id": "tree-01",
+            "source": "generatéd",
+            "license": "CC0",
+            "author": "Café",
+            "content_sha256": "a" * 64,
+            "tool": "outils",
+            "prompt": "Café character",
+            "human_modifications": ["naïve Café"],
+        }
+        first = build_provenance_entry(decomposed)
+        second = build_provenance_entry(composed)
+        self.assertTrue(first["valid"])
+        self.assertTrue(second["valid"])
+        self.assertEqual(first["entry_sha256"], second["entry_sha256"])
+
     def test_rejects_bad_hash_and_modification_shape(self):
         payload = {"asset_id": "x", "source": "y", "license": "z", "author": "a", "content_sha256": "bad"}
         self.assertFalse(build_provenance_entry(payload)["valid"])
