@@ -117,6 +117,14 @@ class WorldSectorTests(unittest.TestCase):
         payload["geometry_budget_mb"] = float("nan")
         self.assertFalse(validate_world_sector(payload)["valid"])
 
+    def test_overflowed_utilization_metric_is_null_and_json_safe(self):
+        payload = self.valid_payload()
+        payload.update(texture_budget_mb=5e-324, texture_usage_mb=1e308)
+        result = validate_world_sector(payload)
+        self.assertFalse(result["valid"])
+        self.assertIsNone(result["metrics"]["texture_utilization_percent"])
+        json.dumps(result, allow_nan=False)
+
     def test_rejects_noncanonical_or_oversized_sector_id(self):
         for sector_id in ("../escape", "s" * 129, "sector id"):
             with self.subTest(sector_id=sector_id):
