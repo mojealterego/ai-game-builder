@@ -117,6 +117,13 @@ class WorldSectorTests(unittest.TestCase):
         payload["geometry_budget_mb"] = float("nan")
         self.assertFalse(validate_world_sector(payload)["valid"])
 
+    def test_rejects_noncanonical_or_oversized_sector_id(self):
+        for sector_id in ("../escape", "s" * 129, "sector id"):
+            with self.subTest(sector_id=sector_id):
+                payload = self.valid_payload()
+                payload["sector_id"] = sector_id
+                self.assertFalse(validate_world_sector(payload)["valid"])
+
 
 class AndroidProfileTests(unittest.TestCase):
     def valid_payload(self):
@@ -146,6 +153,13 @@ class AndroidProfileTests(unittest.TestCase):
         self.assertFalse(validate_android_profile(payload)["valid"])
         payload["target_fps"] = []
         self.assertFalse(validate_android_profile(payload)["valid"])
+
+    def test_rejects_noncanonical_or_oversized_profile_id(self):
+        for profile_id in ("../escape", "p" * 129, "profile id"):
+            with self.subTest(profile_id=profile_id):
+                payload = self.valid_payload()
+                payload["profile_id"] = profile_id
+                self.assertFalse(validate_android_profile(payload)["valid"])
 
 
 class AssetPreflightTests(unittest.TestCase):
@@ -179,6 +193,19 @@ class AssetPreflightTests(unittest.TestCase):
         self.assertFalse(preflight_asset(payload)["valid"])
         payload["texture_width"] = 2048
         payload["normal_map_convention"] = []
+        self.assertFalse(preflight_asset(payload)["valid"])
+
+    def test_enforces_asset_id_and_metadata_length_limits(self):
+        payload = self.valid_payload()
+        payload["asset_id"] = "../escape"
+        self.assertFalse(preflight_asset(payload)["valid"])
+
+        payload = self.valid_payload()
+        payload["target_engine"] = "e" * 129
+        self.assertFalse(preflight_asset(payload)["valid"])
+
+        payload = self.valid_payload()
+        payload["license"] = "l" * 257
         self.assertFalse(preflight_asset(payload)["valid"])
 
     def test_warns_for_converted_normal_map_and_near_triangle_limit(self):
