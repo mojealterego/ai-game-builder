@@ -633,15 +633,19 @@
           "pattern": "^[0-9a-f]{64}$"
         },
         "tool": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
         },
         "prompt": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 32768
         },
         "human_modifications": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 4096
           },
           "maxItems": 50000
         }
@@ -654,7 +658,8 @@
         "author",
         "content_sha256"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "x-aether-forge-max-canonical-bytes": 1048576
     }
   }
 }
