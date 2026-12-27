@@ -399,11 +399,11 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(valid_number_id["id"], 1.5)
         self.assertEqual(valid_number_id["result"], {})
 
-        invalid_unicode_id = dispatch({"jsonrpc": "2.0", "id": "\\ud800", "method": "ping"})
+        invalid_unicode_id = dispatch({"jsonrpc": "2.0", "id": "\ud800", "method": "ping"})
         self.assertEqual(invalid_unicode_id["error"]["code"], -32600)
         self.assertIsNone(invalid_unicode_id["id"])
 
-        invalid_unicode_with_bad_version = dispatch({"jsonrpc": "1.0", "id": "\\ud800", "method": "ping"})
+        invalid_unicode_with_bad_version = dispatch({"jsonrpc": "1.0", "id": "\ud800", "method": "ping"})
         self.assertEqual(invalid_unicode_with_bad_version["error"]["code"], -32600)
         self.assertIsNone(invalid_unicode_with_bad_version["id"])
 
@@ -439,7 +439,7 @@ class McpProtocolTests(unittest.TestCase):
         self.assertIn("not valid finite JSON", payload["error"])
 
     def test_json_rpc_rejects_non_unicode_method_name(self):
-        response = dispatch({"jsonrpc": "2.0", "id": 74, "method": "\\ud800"})
+        response = dispatch({"jsonrpc": "2.0", "id": 74, "method": "\ud800"})
         self.assertEqual(response["error"]["code"], -32600)
         self.assertEqual(response["id"], 74)
 
