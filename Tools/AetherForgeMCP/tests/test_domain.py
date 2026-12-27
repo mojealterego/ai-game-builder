@@ -277,11 +277,11 @@ class ProvenanceTests(unittest.TestCase):
             "asset_id": "tree-01",
             "source": "generated",
             "license": "CC0",
-            "author": "Cafe\\u0301",
+            "author": "Cafe\u0301",
             "content_sha256": "a" * 64,
             "tool": "outils",
-            "prompt": "Cafe\\u0301 character",
-            "human_modifications": ["naïve Cafe\\u0301"],
+            "prompt": "Cafe\u0301 character",
+            "human_modifications": ["naïve Cafe\u0301"],
         }
         composed = {
             "asset_id": "tree-01",
