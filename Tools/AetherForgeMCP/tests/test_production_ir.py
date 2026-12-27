@@ -403,7 +403,7 @@ class CanonicalSchemaTests(unittest.TestCase):
 
     def test_provenance_size_limit_uses_canonical_nfc_bytes(self):
         document = valid_document()
-        decomposed = "e\\u0301" * 8
+        decomposed = "e\u0301" * 8
         document["provenance"][0]["human_modifications"] = [decomposed] * 50000
         result = validate_document(document)
         self.assertTrue(result["valid"], result["errors"])
