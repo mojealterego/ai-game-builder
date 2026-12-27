@@ -12,6 +12,9 @@ from typing import Any
 
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 _ASSET_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")
+MAX_NARRATIVE_NODES = 50_000
+MAX_NARRATIVE_EDGES = 50_000
+MAX_PROVENANCE_ENTRY_BYTES = 1 * 1024 * 1024
 _ALLOWED_NODE_KINDS = {"start", "scene", "ending"}
 _ALLOWED_NORMAL_CONVENTIONS = {"opengl", "directx"}
 
@@ -48,6 +51,20 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
         return {"valid": False, "errors": ["nodes musi być niepustą tablicą."], "warnings": [], "stats": {}}
     if not isinstance(raw_edges, list):
         return {"valid": False, "errors": ["edges musi być tablicą."], "warnings": [], "stats": {}}
+    if len(raw_nodes) > MAX_NARRATIVE_NODES:
+        return {
+            "valid": False,
+            "errors": [f"nodes przekracza limit {MAX_NARRATIVE_NODES}."],
+            "warnings": [],
+            "stats": {"node_count": len(raw_nodes), "edge_count": len(raw_edges)},
+        }
+    if len(raw_edges) > MAX_NARRATIVE_EDGES:
+        return {
+            "valid": False,
+            "errors": [f"edges przekracza limit {MAX_NARRATIVE_EDGES}."],
+            "warnings": [],
+            "stats": {"node_count": len(raw_nodes), "edge_count": len(raw_edges)},
+        }
 
     nodes: dict[str, str] = {}
     for index, node in enumerate(raw_nodes):
@@ -56,8 +73,8 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
             continue
         node_id = node.get("id")
         kind = node.get("kind", "scene")
-        if not isinstance(node_id, str) or not node_id.strip():
-            errors.append(f"nodes[{index}].id musi być niepustym tekstem.")
+        if not isinstance(node_id, str) or not node_id.strip() or len(node_id) > 128 or _ASSET_ID_RE.fullmatch(node_id.strip()) is None:
+            errors.append(f"nodes[{index}].id musi być kanonicznym identyfikatorem do 128 znaków.")
             continue
         node_id = node_id.strip()
         if node_id in nodes:
@@ -75,19 +92,24 @@ def validate_narrative_graph(payload: Any) -> dict[str, Any]:
             continue
         source = edge.get("source")
         target = edge.get("target")
-        if not isinstance(source, str) or source not in nodes:
-            errors.append(f"edges[{index}].source wskazuje nieznany węzeł.")
+        if not isinstance(source, str) or len(source) > 128 or _ASSET_ID_RE.fullmatch(source) is None or source not in nodes:
+            errors.append(f"edges[{index}].source wskazuje nieznany węzeł lub ma niekanoniczne ID.")
             continue
-        if not isinstance(target, str) or target not in nodes:
-            errors.append(f"edges[{index}].target wskazuje nieznany węzeł.")
+        if not isinstance(target, str) or len(target) > 128 or _ASSET_ID_RE.fullmatch(target) is None or target not in nodes:
+            errors.append(f"edges[{index}].target wskazuje nieznany węzeł lub ma niekanoniczne ID.")
             continue
         adjacency[source].add(target)
 
     explicit_start = payload.get("start_node")
     start_nodes = [node_id for node_id, kind in nodes.items() if kind == "start"]
     if explicit_start is not None:
-        if not isinstance(explicit_start, str) or explicit_start not in nodes:
-            errors.append("start_node wskazuje nieznany węzeł.")
+        if (
+            not isinstance(explicit_start, str)
+            or len(explicit_start) > 128
+            or _ASSET_ID_RE.fullmatch(explicit_start) is None
+            or explicit_start not in nodes
+        ):
+            errors.append("start_node musi wskazywać istniejący węzeł kanonicznym identyfikatorem.")
             start_id = None
         else:
             start_id = explicit_start
@@ -277,6 +299,10 @@ def build_provenance_entry(payload: Any) -> dict[str, Any]:
         return {"valid": False, "errors": ["Wejście musi być obiektem JSON."]}
 
     errors: list[str] = []
+    allowed_keys = {"asset_id", "source", "license", "author", "content_sha256", "tool", "prompt", "human_modifications"}
+    if any(not isinstance(key, str) for key in payload) or set(payload) - allowed_keys:
+        errors.append("Provenance zawiera nieznane lub nie-tekstowe klucze.")
+
     asset_id = payload.get("asset_id")
     if not isinstance(asset_id, str) or _ASSET_ID_RE.fullmatch(asset_id) is None:
         errors.append("asset_id musi być kanonicznym identyfikatorem IR.")
@@ -322,5 +348,14 @@ def build_provenance_entry(payload: Any) -> dict[str, Any]:
         "human_modifications": list(human_modifications),
     }
     canonical = json.dumps(entry, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    try:
+        canonical_bytes = canonical.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        return {"valid": False, "errors": ["Provenance zawiera nieprawidłowy Unicode."]}
+    if len(canonical_bytes) > MAX_PROVENANCE_ENTRY_BYTES:
+        return {
+            "valid": False,
+            "errors": [f"Provenance przekracza limit {MAX_PROVENANCE_ENTRY_BYTES} bajtów."],
+        }
+    digest = hashlib.sha256(canonical_bytes).hexdigest()
     return {"valid": True, "entry": entry, "entry_sha256": digest}
