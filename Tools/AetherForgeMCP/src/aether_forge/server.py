@@ -352,7 +352,9 @@ def dispatch(message: Any) -> dict[str, Any] | None:
         return reply(_rpc_error(request_id, -32600, "Invalid request parameters"))
 
     if method.startswith("notifications/"):
-        return None
+        if is_notification:
+            return None
+        return reply(_rpc_error(request_id, -32601, "Notification methods cannot be invoked as requests"))
     if method == "initialize":
         requested = params.get("protocolVersion") if isinstance(params, dict) else None
         return reply(_rpc_result(request_id, {
