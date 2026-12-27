@@ -411,6 +411,26 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(response["id"], 72)
         self.assertEqual(response["error"]["code"], -32601)
 
+    def test_stdio_discard_budget_closes_unrecoverable_stream(self):
+        class EndlessChunkReader:
+            def __init__(self):
+                self.read_count = 0
+
+            def readline(self, size=-1):
+                self.read_count += 1
+                return "x" * size
+
+        reader = EndlessChunkReader()
+        output_stream = io.StringIO()
+        serve(reader, output_stream)
+
+        responses = [json.loads(line) for line in output_stream.getvalue().splitlines()]
+        self.assertEqual(len(responses), 1)
+        self.assertEqual(responses[0]["error"]["code"], -32700)
+        self.assertIn("closing stream", responses[0]["error"]["message"])
+        maximum_reads = (MAX_MESSAGE_BYTES // (64 * 1024)) + 18
+        self.assertLessEqual(reader.read_count, maximum_reads)
+
     def test_stdio_oversized_line_is_drained_with_bounded_reads(self):
         class TrackingStringIO(io.StringIO):
             def __init__(self, value):
