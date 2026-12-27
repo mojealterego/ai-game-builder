@@ -401,6 +401,23 @@ class CanonicalSchemaTests(unittest.TestCase):
         self.assertFalse(result["valid"])
         self.assertTrue(any(error["code"] == "invalid_asset_uri" for error in result["errors"]))
 
+    def test_provenance_records_enforce_metadata_limits(self):
+        for mutation in (
+            lambda record: record.update(tool="t" * 257),
+            lambda record: record.update(prompt="p" * 32769),
+            lambda record: record.update(human_modifications=["m" * 4097]),
+            lambda record: record.update(human_modifications=["x" * 25] * 50000),
+        ):
+            document = valid_document()
+            mutation(document["provenance"][0])
+            self.assertFalse(validate_document(document)["valid"])
+
+        valid = valid_document()
+        valid["provenance"][0]["tool"] = "asset-builder"
+        valid["provenance"][0]["prompt"] = "Create a low-poly prop"
+        valid["provenance"][0]["human_modifications"] = ["scale adjusted"]
+        self.assertTrue(validate_document(valid)["valid"])
+
     def test_published_schema_declares_runtime_collection_limits(self):
         schema_path = Path(__file__).parents[1] / "schemas" / "game-production-ir-1.0.0.schema.json"
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
@@ -424,6 +441,10 @@ class CanonicalSchemaTests(unittest.TestCase):
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["cycle_policy"]["enum"], ["forbidden", "allowed"])
         self.assertEqual(schema["$defs"]["Graph"]["properties"]["nodes"]["minItems"], 1)
         self.assertEqual(schema["$defs"]["AssetRef"]["properties"]["uri"]["maxLength"], 4096)
+        self.assertEqual(schema["$defs"]["Provenance"]["properties"]["tool"]["maxLength"], 256)
+        self.assertEqual(schema["$defs"]["Provenance"]["properties"]["prompt"]["maxLength"], 32768)
+        self.assertEqual(schema["$defs"]["Provenance"]["properties"]["human_modifications"]["items"]["maxLength"], 4096)
+        self.assertEqual(schema["$defs"]["Provenance"]["x-aether-forge-max-canonical-bytes"], 1048576)
 
     def test_valid_document_has_expected_record_counts(self):
         result = validate_document(valid_document())
