@@ -402,6 +402,15 @@ class McpProtocolTests(unittest.TestCase):
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "ping"}))
         self.assertIsNone(dispatch({"jsonrpc": "2.0", "method": "tools/list"}))
 
+    def test_notification_method_with_request_id_returns_method_error(self):
+        response = dispatch({
+            "jsonrpc": "2.0",
+            "id": 72,
+            "method": "notifications/initialized",
+        })
+        self.assertEqual(response["id"], 72)
+        self.assertEqual(response["error"]["code"], -32601)
+
     def test_stdio_oversized_line_is_drained_with_bounded_reads(self):
         class TrackingStringIO(io.StringIO):
             def __init__(self, value):
