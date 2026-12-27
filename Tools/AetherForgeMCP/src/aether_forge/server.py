@@ -109,8 +109,8 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["nodes"],
             "properties": {
                 "start_node": {"type": "string", "maxLength": 128},
-                "nodes": {"type": "array", "minItems": 1, "maxItems": 50000, "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 128}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": True}},
-                "edges": {"type": "array", "maxItems": 50000, "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string", "minLength": 1, "maxLength": 128}, "target": {"type": "string", "minLength": 1, "maxLength": 128}}, "additionalProperties": True}},
+                "nodes": {"type": "array", "minItems": 1, "maxItems": 50000, "items": {"type": "object", "required": ["id"], "properties": {"id": {"type": "string", "minLength": 1, "maxLength": 128}, "kind": {"type": "string", "enum": ["start", "scene", "ending"]}}, "additionalProperties": False}},
+                "edges": {"type": "array", "maxItems": 50000, "items": {"type": "object", "required": ["source", "target"], "properties": {"source": {"type": "string", "minLength": 1, "maxLength": 128}, "target": {"type": "string", "minLength": 1, "maxLength": 128}}, "additionalProperties": False}},
             },
             "additionalProperties": False,
         },
